@@ -1,22 +1,22 @@
 package com.bytehonor.sdk.framework.server.scheduler.plan.cache;
 
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
-import com.bytehonor.sdk.framework.lang.Java;
-import com.bytehonor.sdk.framework.lang.string.StringKit;
+import com.bytehonor.sdk.framework.lang.core.StringKit;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 
-public class SpringPlanRecordCache {
+public final class SpringPlanRecordCache {
 
     private static final int CAPACITY = 4096;
 
-    private Cache<String, Long> cache;
+    private final Cache<String, Long> cache;
 
     private SpringPlanRecordCache() {
         cache = CacheBuilder.newBuilder().initialCapacity(CAPACITY) // 设置初始容量为100
                 .maximumSize(128 * CAPACITY) // 设置缓存的最大容量
-                .expireAfterWrite(2, TimeUnit.DAYS) // 设置缓存在写入一分钟后失效
+                .expireAfterWrite(Duration.ofDays(2L)) // 设置缓存在写入一分钟后失效
                 .concurrencyLevel(20) // 设置并发级别为10
                 .build(); // .recordStats() // 开启缓存统计
     }
@@ -39,7 +39,7 @@ public class SpringPlanRecordCache {
     }
 
     public static Long get(String name) {
-        Java.requireNonNull(name, "name");
+        Tools.requireNonNull(name, "name");
 
         return self().cache.getIfPresent(name);
     }

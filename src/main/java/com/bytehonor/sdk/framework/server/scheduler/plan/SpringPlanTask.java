@@ -6,7 +6,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.bytehonor.sdk.framework.lang.Java;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
 import com.bytehonor.sdk.framework.server.scheduler.plan.lock.SpringPlanLocker;
@@ -26,7 +26,7 @@ public class SpringPlanTask extends SafeTask {
     }
 
     public static SpringPlanTask of(SpringPlanLocker locker) {
-        Java.requireNonNull(locker, "locker");
+        Tools.requireNonNull(locker, "locker");
 
         return new SpringPlanTask(locker);
     }

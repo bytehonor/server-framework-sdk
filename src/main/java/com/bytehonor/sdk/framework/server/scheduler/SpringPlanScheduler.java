@@ -7,8 +7,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.bytehonor.sdk.framework.lang.Java;
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
 import com.bytehonor.sdk.framework.server.scheduler.plan.SpringPlan;
 import com.bytehonor.sdk.framework.server.scheduler.plan.SpringPlanFactory;
@@ -49,7 +49,7 @@ public final class SpringPlanScheduler {
     }
 
     public static void start(int secondAt, SpringPlanLocker locker) {
-        Java.requireNonNull(locker, "locker");
+        Tools.requireNonNull(locker, "locker");
         if (STARTED.compareAndSet(false, true) == false) {
             LOG.warn("SpringPlanScheduler already started, ignore duplicate start");
             return;

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.bytehonor.sdk'
-version = '2.0.91'
+version = '2.1.0'
 
 java {
     sourceCompatibility = 17
@@ -23,18 +23,28 @@ repositories {
 }
 
 dependencies {
-    api('com.bytehonor.sdk:lang-framework-sdk:0.5.34')
-    api('com.bytehonor.sdk:applet-concept-sdk:0.1.7')
-    implementation('io.github.openfeign:feign-core:13.6.1')
-    implementation('org.springframework:spring-webmvc:6.2.18')
-    implementation('org.apache.tomcat.embed:tomcat-embed-core:10.1.54')
-    implementation('org.springframework.boot:spring-boot-actuator:3.5.14')
-    implementation('org.springframework.boot:spring-boot-actuator-autoconfigure:3.5.14')
-    implementation('org.springframework.boot:spring-boot-autoconfigure:3.5.14')
-    annotationProcessor('org.springframework.boot:spring-boot-configuration-processor:3.5.14')
-    implementation('org.slf4j:slf4j-api:2.0.17')
-    implementation('ch.qos.logback:logback-classic:1.5.32')
-    testImplementation('junit:junit:4.13.2')
+    api('com.bytehonor.sdk:lang-framework-sdk:0.6.2')
+    api('com.bytehonor.sdk:applet-concept-sdk:0.1.9')
+    implementation('io.github.openfeign:feign-core:13.17')
+    implementation('org.springframework:spring-webmvc:7.1.0')
+    implementation('org.apache.tomcat.embed:tomcat-embed-core:11.0.27')
+    implementation('org.springframework.boot:spring-boot-actuator:4.2.0')
+    implementation('org.springframework.boot:spring-boot-actuator-autoconfigure:4.2.0')
+    implementation('org.springframework.boot:spring-boot-autoconfigure:4.2.0')
+    annotationProcessor('org.springframework.boot:spring-boot-configuration-processor:4.2.0')
+    implementation('org.slf4j:slf4j-api:2.0.20')
+    implementation('ch.qos.logback:logback-classic:1.6.6')
+    testImplementation('org.junit.jupiter:junit-jupiter:6.1.3')
+    testRuntimeOnly('org.junit.platform:junit-platform-launcher:6.1.3')
+}
+
+test {
+    useJUnitPlatform {
+        // 默认只跑纯逻辑用例；加 -PallTests 才跑 network / benchmark / slow
+        if (project.hasProperty('allTests') == false) {
+            excludeTags 'network', 'benchmark', 'slow'
+        }
+    }
 }
 
 publishing {

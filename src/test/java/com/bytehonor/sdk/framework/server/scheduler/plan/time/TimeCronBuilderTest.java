@@ -1,10 +1,10 @@
 package com.bytehonor.sdk.framework.server.scheduler.plan.time;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,7 +23,7 @@ public class TimeCronBuilderTest {
         }
 
         LOG.info("size:{}", list.size());
-        assertTrue("*testGet*", isOk);
+        assertTrue(isOk, "*testGet*");
     }
 
 }

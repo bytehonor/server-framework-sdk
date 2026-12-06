@@ -1,7 +1,7 @@
 package com.bytehonor.sdk.framework.server.web.request;
 
 import com.bytehonor.sdk.framework.lang.constant.SqlOperator;
-import com.bytehonor.sdk.framework.lang.string.StringKit;
+import com.bytehonor.sdk.framework.lang.core.StringKit;
 
 /**
  * 查询参数中的“字段+操作符”组合模型。

@@ -1,11 +1,12 @@
 package com.bytehonor.sdk.framework.server.scheduler;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.bytehonor.sdk.framework.lang.Java;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
 import com.bytehonor.sdk.framework.server.scheduler.work.ServerWork;
@@ -69,7 +70,7 @@ public final class ServerWorkScheduler {
         }
 
         public Starter add(ServerWork work) {
-            Java.requireNonNull(work, "work");
+            Tools.requireNonNull(work, "work");
 
             self().factory.add(work);
             return this;

@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.bytehonor.sdk.framework.lang.Java;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.util.TimeKit;
 import com.bytehonor.sdk.framework.server.scheduler.plan.cache.SpringPlanPauseCache;
 import com.bytehonor.sdk.framework.server.scheduler.plan.cache.SpringPlanRecordCache;
@@ -25,7 +25,7 @@ public final class SpringPlanFactory {
     private static final ConcurrentHashMap<String, SpringPlan> MAP = new ConcurrentHashMap<String, SpringPlan>();
 
     public static void add(SpringPlan plan) {
-        Java.requireNonNull(plan, "plan");
+        Tools.requireNonNull(plan, "plan");
 
         String name = plan.getClass().getSimpleName();
         LOG.info("name:{}", name);
@@ -61,7 +61,7 @@ public final class SpringPlanFactory {
     }
 
     public static SpringPlanStatus getPlanStatus(String name) {
-        Java.requireNonNull(name, "name");
+        Tools.requireNonNull(name, "name");
         required(name);
 
         return toStatus(name);
@@ -83,16 +83,16 @@ public final class SpringPlanFactory {
     }
 
     public static SpringPlan required(String name) {
-        Java.requireNonNull(name, "name");
+        Tools.requireNonNull(name, "name");
 
         SpringPlan plan = optional(name);
-        Java.requireNonNull(plan, name);
+        Tools.requireNonNull(plan, name);
 
         return plan;
     }
 
     public static SpringPlan optional(String name) {
-        Java.requireNonNull(name, "name");
+        Tools.requireNonNull(name, "name");
 
         return MAP.get(name);
     }

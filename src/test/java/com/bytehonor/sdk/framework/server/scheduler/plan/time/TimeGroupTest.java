@@ -1,11 +1,11 @@
 package com.bytehonor.sdk.framework.server.scheduler.plan.time;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,7 +33,7 @@ public class TimeGroupTest {
         boolean isOk4 = group.match(LocalDateTime.of(2022, 7, 5, 5, 15)) == false;
         boolean isOk5 = group.match(LocalDateTime.of(2022, 7, 5, 16, 1)) == false;
 
-        assertTrue("*test2*", isOk1 && isOk2 && isOk3 && isOk4 && isOk5);
+        assertTrue(isOk1 && isOk2 && isOk3 && isOk4 && isOk5, "*test2*");
     }
 
     @Test
@@ -48,7 +48,7 @@ public class TimeGroupTest {
         }
 
         boolean isOk1 = group.match(LocalDateTime.of(2022, 7, 5, 0, 1));
-        assertTrue("*test2*", size == 1 && isOk1);
+        assertTrue(size == 1 && isOk1, "*test2*");
     }
 
     @Test
@@ -69,7 +69,7 @@ public class TimeGroupTest {
         boolean isOk3 = group.match(LocalDateTime.of(2022, 7, 5, 0, 4));
         boolean isOk = isOk1 && isOk2 && isOk3;
 
-        assertTrue("*test3*", size == 20 && isOk);
+        assertTrue(size == 20 && isOk, "*test3*");
     }
 
 }

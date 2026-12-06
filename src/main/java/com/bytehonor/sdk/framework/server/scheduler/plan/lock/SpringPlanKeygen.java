@@ -2,8 +2,8 @@ package com.bytehonor.sdk.framework.server.scheduler.plan.lock;
 
 import java.time.LocalDateTime;
 
-import com.bytehonor.sdk.framework.lang.Java;
 import com.bytehonor.sdk.framework.lang.constant.DateConstants;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.util.TimeKit;
 
 /**
@@ -13,14 +13,14 @@ import com.bytehonor.sdk.framework.lang.util.TimeKit;
 public class SpringPlanKeygen {
 
     public static String make(String prefix, LocalDateTime ldt) {
-        Java.requireNonNull(prefix, "prefix");
-        Java.requireNonNull(ldt, "ldt");
+        Tools.requireNonNull(prefix, "prefix");
+        Tools.requireNonNull(ldt, "ldt");
 
         return new StringBuilder().append(prefix).append(":").append(time(ldt)).toString();
     }
 
     public static String make(String prefix, long time) {
-        Java.requireNonNull(prefix, "prefix");
+        Tools.requireNonNull(prefix, "prefix");
 
         return make(prefix, TimeKit.fromTimestamp(time));
     }

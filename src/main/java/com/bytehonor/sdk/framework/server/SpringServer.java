@@ -3,7 +3,7 @@ package com.bytehonor.sdk.framework.server;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
 
-import com.bytehonor.sdk.framework.lang.Java;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.server.context.ApplicationContextHolder;
 import com.bytehonor.sdk.framework.server.context.ServerContext;
 
@@ -14,7 +14,7 @@ import com.bytehonor.sdk.framework.server.context.ServerContext;
 public final class SpringServer {
 
     public static <T> T bean(Class<T> requiredType) {
-        Java.requireNonNull(requiredType, "requiredType");
+        Tools.requireNonNull(requiredType, "requiredType");
 
         return ApplicationContextHolder.getBean(requiredType);
     }
@@ -36,7 +36,7 @@ public final class SpringServer {
     }
 
     public static String property(String key) {
-        Java.requireNonNull(key, "key");
+        Tools.requireNonNull(key, "key");
 
         return ServerContext.self().getEnv().getProperty(key);
     }

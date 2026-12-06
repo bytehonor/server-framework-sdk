@@ -4,14 +4,14 @@ import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 
-import com.bytehonor.sdk.framework.lang.Java;
 import com.bytehonor.sdk.framework.lang.constant.HttpConstants;
 import com.bytehonor.sdk.framework.lang.constant.QueryLogic;
-import com.bytehonor.sdk.framework.lang.core.KeyValueMap;
-import com.bytehonor.sdk.framework.lang.getter.BooleanGetter;
-import com.bytehonor.sdk.framework.lang.getter.IntegerGetter;
-import com.bytehonor.sdk.framework.lang.getter.LongGetter;
-import com.bytehonor.sdk.framework.lang.string.StringKit;
+import com.bytehonor.sdk.framework.lang.core.BooleanKit;
+import com.bytehonor.sdk.framework.lang.core.IntegerKit;
+import com.bytehonor.sdk.framework.lang.core.LongKit;
+import com.bytehonor.sdk.framework.lang.core.StringKit;
+import com.bytehonor.sdk.framework.lang.core.Tools;
+import com.bytehonor.sdk.framework.lang.core.map.KeyValueMap;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -26,7 +26,7 @@ public class RequestGetter {
      * @return
      */
     public static KeyValueMap map(HttpServletRequest request) {
-        Java.requireNonNull(request, "request");
+        Tools.requireNonNull(request, "request");
         KeyValueMap map = new KeyValueMap();
 
         Enumeration<String> names = request.getParameterNames();
@@ -43,7 +43,7 @@ public class RequestGetter {
      * @return
      */
     public static boolean counted(HttpServletRequest request) {
-        return BooleanGetter.optional(optional(request, HttpConstants.COUNT_KEY), false);
+        return BooleanKit.optional(optional(request, HttpConstants.COUNT_KEY), false);
     }
 
     /**
@@ -51,7 +51,7 @@ public class RequestGetter {
      * @return
      */
     public static int limit(HttpServletRequest request) {
-        int res = IntegerGetter.optional(optional(request, HttpConstants.LIMIT_KEY), HttpConstants.LIMIT_DEF);
+        int res = IntegerKit.optional(optional(request, HttpConstants.LIMIT_KEY), HttpConstants.LIMIT_DEF);
         if (res > HttpConstants.LIMIT_MAX_TOP) {
             res = HttpConstants.LIMIT_MAX_TOP;
         }
@@ -63,7 +63,7 @@ public class RequestGetter {
      * @return
      */
     public static int offset(HttpServletRequest request) {
-        return IntegerGetter.optional(optional(request, HttpConstants.OFFSET_KEY), HttpConstants.OFFSET_DEF);
+        return IntegerKit.optional(optional(request, HttpConstants.OFFSET_KEY), HttpConstants.OFFSET_DEF);
     }
 
     /**
@@ -71,7 +71,7 @@ public class RequestGetter {
      * @return
      */
     public static int page(HttpServletRequest request) {
-        return IntegerGetter.optional(optional(request, HttpConstants.PAGE_KEY), HttpConstants.PAGE_DEF);
+        return IntegerKit.optional(optional(request, HttpConstants.PAGE_KEY), HttpConstants.PAGE_DEF);
     }
 
     public static QueryLogic logic(HttpServletRequest request) {
@@ -95,7 +95,7 @@ public class RequestGetter {
      * @return
      */
     public static Integer integerOptional(HttpServletRequest request, String key, Integer def) {
-        return IntegerGetter.optional(optional(request, key), def);
+        return IntegerKit.optional(optional(request, key), def);
     }
 
     /**
@@ -105,7 +105,7 @@ public class RequestGetter {
      */
     public static Integer integerRequired(HttpServletRequest request, String key) {
         Integer val = integerOptional(request, key);
-        Java.requireNonNull(val, key);
+        Tools.requireNonNull(val, key);
         return val;
     }
 
@@ -116,7 +116,7 @@ public class RequestGetter {
      * @return
      */
     public static Long longOptional(HttpServletRequest request, String key, Long def) {
-        return LongGetter.optional(optional(request, key), def);
+        return LongKit.optional(optional(request, key), def);
     }
 
     /**
@@ -135,7 +135,7 @@ public class RequestGetter {
      */
     public static Long longRequired(HttpServletRequest request, String key) {
         Long val = longOptional(request, key, null);
-        Java.requireNonNull(val, key);
+        Tools.requireNonNull(val, key);
         return val;
     }
 
@@ -146,7 +146,7 @@ public class RequestGetter {
      * @return
      */
     public static Boolean booleanOptional(HttpServletRequest request, String key, Boolean def) {
-        return BooleanGetter.optional(optional(request, key), def);
+        return BooleanKit.optional(optional(request, key), def);
     }
 
     /**
@@ -165,7 +165,7 @@ public class RequestGetter {
      */
     public static Boolean booleanRequired(HttpServletRequest request, String key) {
         Boolean val = booleanOptional(request, key, null);
-        Java.requireNonNull(val, key);
+        Tools.requireNonNull(val, key);
         return val;
     }
 
@@ -186,8 +186,8 @@ public class RequestGetter {
      * @return
      */
     public static String optional(HttpServletRequest request, String key) {
-        Java.requireNonNull(request, "request");
-        Java.requireNonNull(key, "key");
+        Tools.requireNonNull(request, "request");
+        Tools.requireNonNull(key, "key");
         return request.getParameter(key);
     }
 
@@ -198,7 +198,7 @@ public class RequestGetter {
      */
     public static String required(HttpServletRequest request, String key) {
         String val = optional(request, key);
-        Java.requireNonNull(val, key);
+        Tools.requireNonNull(val, key);
         return val;
     }
 

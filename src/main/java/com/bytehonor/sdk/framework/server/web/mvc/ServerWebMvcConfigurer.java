@@ -3,7 +3,7 @@ package com.bytehonor.sdk.framework.server.web.mvc;
 import java.util.List;
 
 import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -16,7 +16,7 @@ public class ServerWebMvcConfigurer implements WebMvcConfigurer {
     @Override
     public void configureMessageConverters(List<HttpMessageConverter<?>> converters) {
         // super.configureMessageConverters(converters);
-        converters.add(0, new MappingJackson2HttpMessageConverter());
+        converters.add(0, new  JacksonJsonHttpMessageConverter());
     }
 
     /**

@@ -1,15 +1,19 @@
 package com.bytehonor.sdk.framework.server.scheduler.plan.lock;
 
-import com.bytehonor.sdk.framework.lang.cache.CacheLocker;
+import java.time.Duration;
 
-/**
- * @author lijianqiang
- *
- */
+import com.bytehonor.sdk.framework.lang.cache.SpringLocker;
+
 public class CachePlanLocker extends SpringPlanLocker {
 
+    private final SpringLocker locker;
+    
+    public CachePlanLocker() {
+        this.locker = new SpringLocker(1024, Duration.ofMinutes(3L));
+    }
     @Override
     public boolean lock(String key) {
-        return CacheLocker.lock(key);
+        return locker.lock(key);
     }
+
 }

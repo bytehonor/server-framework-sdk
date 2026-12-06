@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ConfigurableApplicationContext;
 
-import com.bytehonor.sdk.framework.lang.Java;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
 import com.bytehonor.sdk.framework.lang.thread.SpringTaskPoolExecutor;
@@ -21,7 +21,7 @@ public class ApplicationReadyHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ApplicationReadyHandler.class);
 
     public static void handle(ConfigurableApplicationContext context) {
-        Java.requireNonNull(context, "context");
+        Tools.requireNonNull(context, "context");
 
         LOG.info("context, id:{}", context.getId());
 

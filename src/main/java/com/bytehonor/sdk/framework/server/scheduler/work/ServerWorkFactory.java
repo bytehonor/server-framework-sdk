@@ -6,7 +6,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.bytehonor.sdk.framework.lang.Java;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 
 /**
  * 维护并启动 {@link ServerWork} 任务集合的工厂类。
@@ -48,7 +48,7 @@ public final class ServerWorkFactory {
      * @return 当前工厂，便于链式调用
      */
     public ServerWorkFactory add(ServerWork work) {
-        Java.requireNonNull(work, "work");
+        Tools.requireNonNull(work, "work");
 
         works.add(work);
         return this;

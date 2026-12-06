@@ -5,8 +5,8 @@ import java.time.LocalDateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.bytehonor.sdk.framework.lang.Java;
-import com.bytehonor.sdk.framework.lang.string.StringKit;
+import com.bytehonor.sdk.framework.lang.core.StringKit;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.server.context.ServerContext;
 
 /**
@@ -26,7 +26,7 @@ public abstract class SpringPlanLocker {
     }
 
     public final boolean accept(LocalDateTime ldt) {
-        Java.requireNonNull(ldt, "ldt");
+        Tools.requireNonNull(ldt, "ldt");
 
         String key = SpringPlanKeygen.make(name, ldt);
         if (lock(key) == false) {

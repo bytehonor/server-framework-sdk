@@ -1,6 +1,6 @@
 package com.bytehonor.sdk.framework.server.scheduler.work;
 
-import com.bytehonor.sdk.framework.lang.Java;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 
 /**
  * 集群任务分组抽象，按主题组织一组 {@link ServerWork}。
@@ -22,7 +22,7 @@ public abstract class ClusterGroup {
      * @return 当前分组实例
      */
     public final ClusterGroup add(ServerWork work) {
-        Java.requireNonNull(work, "work");
+        Tools.requireNonNull(work, "work");
 
         factory.add(work);
         return this;

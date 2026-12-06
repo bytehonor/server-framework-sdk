@@ -6,7 +6,7 @@ import java.util.concurrent.ExecutorService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.bytehonor.sdk.framework.lang.Java;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.ThreadPoolBuilder;
 import com.bytehonor.sdk.framework.server.scheduler.plan.cache.SpringPlanRecordCache;
@@ -41,8 +41,8 @@ public class SpringPlanPoolExecutor {
      * @param ldt
      */
     public static void run(SpringPlan plan, LocalDateTime ldt) {
-        Java.requireNonNull(plan, "plan");
-        Java.requireNonNull(ldt, "ldt");
+        Tools.requireNonNull(plan, "plan");
+        Tools.requireNonNull(ldt, "ldt");
 
         String name = plan.getClass().getSimpleName();
         LOG.info("name:{} run", name);
@@ -59,7 +59,7 @@ public class SpringPlanPoolExecutor {
      * @param task
      */
     public static void add(SafeTask task) {
-        Java.requireNonNull(task, "task");
+        Tools.requireNonNull(task, "task");
 
         self().execute(task);
     }

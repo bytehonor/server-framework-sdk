@@ -9,22 +9,22 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.bytehonor.sdk.framework.lang.Java;
 import com.bytehonor.sdk.framework.lang.constant.HttpConstants;
 import com.bytehonor.sdk.framework.lang.constant.QueryLogic;
 import com.bytehonor.sdk.framework.lang.constant.SqlOperator;
-import com.bytehonor.sdk.framework.lang.core.KeyValueMap;
+import com.bytehonor.sdk.framework.lang.core.BooleanKit;
+import com.bytehonor.sdk.framework.lang.core.IntegerKit;
+import com.bytehonor.sdk.framework.lang.core.StringKit;
+import com.bytehonor.sdk.framework.lang.core.Tools;
+import com.bytehonor.sdk.framework.lang.core.map.KeyValueMap;
 import com.bytehonor.sdk.framework.lang.core.meta.MetaField;
 import com.bytehonor.sdk.framework.lang.core.meta.MetaModel;
 import com.bytehonor.sdk.framework.lang.core.meta.MetaParser;
-import com.bytehonor.sdk.framework.lang.getter.BooleanGetter;
-import com.bytehonor.sdk.framework.lang.getter.IntegerGetter;
 import com.bytehonor.sdk.framework.lang.query.QueryCondition;
 import com.bytehonor.sdk.framework.lang.query.QueryFilterColumn;
 import com.bytehonor.sdk.framework.lang.query.QueryOrderColumn;
 import com.bytehonor.sdk.framework.lang.query.QueryPager;
-import com.bytehonor.sdk.framework.lang.string.StringKit;
-import com.bytehonor.sdk.framework.lang.string.StringSplitUtils;
+import com.bytehonor.sdk.framework.lang.text.StringSplitUtils;
 import com.google.common.collect.Sets;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,9 +59,9 @@ public class RequestParser {
     }
 
     public static QueryCondition condition(Class<?> clazz, QueryLogic logic, KeyValueMap map) {
-        Java.requireNonNull(logic, "logic");
-        Java.requireNonNull(clazz, "clazz");
-        Java.requireNonNull(map, "map");
+        Tools.requireNonNull(logic, "logic");
+        Tools.requireNonNull(clazz, "clazz");
+        Tools.requireNonNull(map, "map");
 
         MetaModel model = MetaParser.parse(clazz);
 
@@ -83,25 +83,25 @@ public class RequestParser {
      * @return
      */
     public static QueryPager pager(KeyValueMap map) {
-        Java.requireNonNull(map, "map");
+        Tools.requireNonNull(map, "map");
 
         int limit = HttpConstants.LIMIT_DEF;
         if (map.has(HttpConstants.LIMIT_KEY)) {
-            limit = IntegerGetter.optional(map.get(HttpConstants.LIMIT_KEY), HttpConstants.LIMIT_DEF);
+            limit = IntegerKit.optional(map.get(HttpConstants.LIMIT_KEY), HttpConstants.LIMIT_DEF);
         }
 
         int offset = HttpConstants.OFFSET_DEF;
         if (map.has(HttpConstants.PAGE_KEY)) {
-            int page = IntegerGetter.optional(map.get(HttpConstants.PAGE_KEY), HttpConstants.PAGE_DEF);
+            int page = IntegerKit.optional(map.get(HttpConstants.PAGE_KEY), HttpConstants.PAGE_DEF);
             offset = (page - 1) * limit;
         }
         if (map.has(HttpConstants.OFFSET_KEY)) {
-            offset = IntegerGetter.optional(map.get(HttpConstants.OFFSET_KEY), HttpConstants.OFFSET_DEF);
+            offset = IntegerKit.optional(map.get(HttpConstants.OFFSET_KEY), HttpConstants.OFFSET_DEF);
         }
 
         boolean counted = true;
         if (offset > 0 && map.has(HttpConstants.COUNT_KEY)) {
-            counted = BooleanGetter.optional(map.get(HttpConstants.COUNT_KEY), false);
+            counted = BooleanKit.optional(map.get(HttpConstants.COUNT_KEY), false);
 
         }
         return QueryPager.of(counted, offset, limit);

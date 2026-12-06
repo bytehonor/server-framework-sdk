@@ -7,8 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.CollectionUtils;
 
-import com.bytehonor.sdk.framework.lang.Java;
-import com.bytehonor.sdk.framework.lang.string.StringKit;
+import com.bytehonor.sdk.framework.lang.core.StringKit;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
 
 /**
@@ -35,15 +35,15 @@ public final class ClusterGroupFactory {
     }
 
     public void init(String server, SpringWorkLocker locker) {
-        Java.requireNonNull(server, "server");
-        Java.requireNonNull(locker, "locker");
+        Tools.requireNonNull(server, "server");
+        Tools.requireNonNull(locker, "locker");
 
         this.server = server;
         this.locker = locker;
     }
 
     public ClusterGroupFactory add(ClusterGroup group) {
-        Java.requireNonNull(group, "group");
+        Tools.requireNonNull(group, "group");
 
         LOG.info("add subject:{}", group.subject());
 
@@ -105,7 +105,7 @@ public final class ClusterGroupFactory {
         }
 
         String which = locker.which(subject);
-        boolean success = Java.equals(which, server);
+        boolean success = Tools.equals(which, server);
         LOG.info("server:{} keepAlive success:{}, subject:{}", server, success, subject);
         if (success) {
             locker.expireAt(subject, System.currentTimeMillis() + locks);

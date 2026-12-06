@@ -1,12 +1,12 @@
 package com.bytehonor.sdk.framework.server.scheduler.plan.time;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import com.bytehonor.sdk.framework.server.scheduler.constant.SchedulerConstants;
 
@@ -21,7 +21,7 @@ public class TimeCronTest {
         LocalDateTime ldt = LocalDateTime.of(LocalDate.now(), lt);
 
         boolean isOk = cron.match(ldt);
-        assertTrue("*testMatch*", isOk);
+        assertTrue(isOk, "*testMatch*");
     }
 
 }

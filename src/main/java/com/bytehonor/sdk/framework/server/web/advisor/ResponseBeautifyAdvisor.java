@@ -43,7 +43,7 @@ public final class ResponseBeautifyAdvisor implements ResponseBodyAdvice<Object>
 
         if (body == null) {
             LOG.error("BODY NULL, uri{}", request.getURI().getPath());
-            response.setStatusCode(HttpStatus.UNPROCESSABLE_ENTITY);
+            response.setStatusCode(HttpStatus.UNPROCESSABLE_CONTENT);
             return ResponseConvertor.bodyNull();
         }
 

@@ -1,8 +1,8 @@
 package com.bytehonor.sdk.framework.server.web.request;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,7 +25,7 @@ public class KeyOptPairTest {
         LOG.info("2 key:{}, opt:{}", modle2.getKey(), modle2.getOpt());
         boolean isOk2 = key.equals(modle2.getKey()) && KeyOptPair.EQ.equals(modle2.getOpt());
 
-        assertTrue("*test*", isOk1 && isOk2);
+        assertTrue(isOk1 && isOk2, "*test*");
     }
 
 }

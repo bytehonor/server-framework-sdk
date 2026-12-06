@@ -1,11 +1,11 @@
 package com.bytehonor.sdk.framework.server.web.request;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import com.bytehonor.sdk.framework.lang.constant.QueryLogic;
-import com.bytehonor.sdk.framework.lang.core.KeyValueMap;
+import com.bytehonor.sdk.framework.lang.core.map.KeyValueMap;
 import com.bytehonor.sdk.framework.lang.query.QueryCondition;
 
 public class RequestParserTest {
@@ -18,7 +18,7 @@ public class RequestParserTest {
 
         QueryCondition condition = RequestParser.condition(Student.class, QueryLogic.AND, map);
         
-        assertTrue("*test1*", condition.has(Student::getCreateAt));
+        assertTrue(condition.has(Student::getCreateAt), "*test1*");
     }
     
     @Test
@@ -29,7 +29,7 @@ public class RequestParserTest {
 
         QueryCondition condition = RequestParser.condition(Student.class, QueryLogic.AND, map);
         
-        assertTrue("*test2*", condition.has(Student::getCreateAt));
+        assertTrue(condition.has(Student::getCreateAt), "*test2*");
     }
 
 }
