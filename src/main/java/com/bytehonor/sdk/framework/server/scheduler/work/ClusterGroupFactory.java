@@ -5,8 +5,8 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.util.CollectionUtils;
 
+import com.bytehonor.sdk.framework.lang.core.CollectionKit;
 import com.bytehonor.sdk.framework.lang.core.StringKit;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
@@ -76,7 +76,7 @@ public final class ClusterGroupFactory {
             return;
         }
 
-        if (CollectionUtils.isEmpty(groups)) {
+        if (CollectionKit.isEmpty(groups)) {
             LOG.warn("groups empty");
             return;
         }
@@ -113,7 +113,7 @@ public final class ClusterGroupFactory {
     }
 
     private void checkIdle() {
-        if (CollectionUtils.isEmpty(groups)) {
+        if (CollectionKit.isEmpty(groups)) {
             return;
         }
 

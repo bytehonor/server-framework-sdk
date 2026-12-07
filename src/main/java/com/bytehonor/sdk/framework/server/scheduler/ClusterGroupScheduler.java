@@ -1,12 +1,12 @@
 package com.bytehonor.sdk.framework.server.scheduler;
 
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
 import com.bytehonor.sdk.framework.server.scheduler.work.ClusterGroup;
@@ -76,7 +76,7 @@ public final class ClusterGroupScheduler {
         }
 
         public Starter add(ClusterGroup group) {
-            Objects.requireNonNull(group, "group");
+            Tools.requireNonNull(group, "group");
 
             self().factory.add(group);
             return this;
