@@ -24,7 +24,7 @@ import com.bytehonor.sdk.framework.lang.query.QueryCondition;
 import com.bytehonor.sdk.framework.lang.query.QueryFilterColumn;
 import com.bytehonor.sdk.framework.lang.query.QueryOrderColumn;
 import com.bytehonor.sdk.framework.lang.query.QueryPager;
-import com.bytehonor.sdk.framework.lang.text.StringSplitUtils;
+import com.bytehonor.sdk.framework.lang.text.TextSpliter;
 import com.google.common.collect.Sets;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -155,7 +155,7 @@ public class RequestParser {
 
         LOG.debug("filter key:{}, opt:{}, raw:{}", key, opt, raw);
         if (SqlOperator.IN.equals(operator)) {
-            List<String> values = StringSplitUtils.split(value);
+            List<String> values = TextSpliter.split(value);
             return QueryFilterColumn.in(field.getUnderline(), values, field.getType());
         }
         return QueryFilterColumn.of(field.getUnderline(), value, field.getType(), operator);
@@ -167,7 +167,7 @@ public class RequestParser {
             return columns;
         }
 
-        List<String> list = StringSplitUtils.split(value);
+        List<String> list = TextSpliter.split(value);
         for (String src : list) {
             QueryOrderColumn order = orderNullable(model, src);
             if (order != null) {
