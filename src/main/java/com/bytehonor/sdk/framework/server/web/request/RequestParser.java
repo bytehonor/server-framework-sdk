@@ -9,6 +9,9 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.bytehonor.sdk.framework.lang.bean.meta.MetaField;
+import com.bytehonor.sdk.framework.lang.bean.meta.MetaModel;
+import com.bytehonor.sdk.framework.lang.bean.meta.MetaParser;
 import com.bytehonor.sdk.framework.lang.constant.HttpConstants;
 import com.bytehonor.sdk.framework.lang.constant.QueryLogic;
 import com.bytehonor.sdk.framework.lang.constant.SqlOperator;
@@ -17,15 +20,11 @@ import com.bytehonor.sdk.framework.lang.core.IntegerKit;
 import com.bytehonor.sdk.framework.lang.core.StringKit;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.core.map.KeyValueMap;
-import com.bytehonor.sdk.framework.lang.core.meta.MetaField;
-import com.bytehonor.sdk.framework.lang.core.meta.MetaModel;
-import com.bytehonor.sdk.framework.lang.core.meta.MetaParser;
 import com.bytehonor.sdk.framework.lang.query.QueryCondition;
 import com.bytehonor.sdk.framework.lang.query.QueryFilterColumn;
 import com.bytehonor.sdk.framework.lang.query.QueryOrderColumn;
 import com.bytehonor.sdk.framework.lang.query.QueryPager;
 import com.bytehonor.sdk.framework.lang.text.TextSpliter;
-import com.google.common.collect.Sets;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -34,13 +33,16 @@ import jakarta.servlet.http.HttpServletRequest;
  * @author lijianqiang
  *
  */
-public class RequestParser {
+public final class RequestParser {
 
     private static final Logger LOG = LoggerFactory.getLogger(RequestParser.class);
 
     // private static final char SPL_DOT = '.';
+    
+    private RequestParser() {
+    }
 
-    private static final Set<String> IGNORES = Sets.newHashSet(HttpConstants.COUNT_KEY, HttpConstants.LIMIT_KEY,
+    private static final Set<String> IGNORES = Set.of(HttpConstants.COUNT_KEY, HttpConstants.LIMIT_KEY,
             HttpConstants.OFFSET_KEY, HttpConstants.PAGE_KEY, HttpConstants.SORT_KEY, "token");
 
     public static QueryCondition and(HttpServletRequest request) {
