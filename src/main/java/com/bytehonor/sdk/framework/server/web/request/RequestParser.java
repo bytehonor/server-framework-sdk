@@ -37,7 +37,7 @@ public final class RequestParser {
      * @return 条件（分页已设置，过滤与排序为空）
      */
     public static QueryCondition and(HttpServletRequest request) {
-        return QueryCondition.create(RequestPager.pager(request));
+        return QueryCondition.plain(RequestPager.pager(request));
     }
 
     /**
@@ -64,7 +64,7 @@ public final class RequestParser {
 
         MetaModel model = MetaParser.parse(clazz);
 
-        QueryCondition condition = QueryCondition.create(RequestPager.pager(map));
+        QueryCondition condition = QueryCondition.plain(RequestPager.pager(map));
         condition.filters(RequestFilter.filters(model, map.map()));
         condition.orders(RequestOrder.orders(model, map.get(HttpConstants.SORT_KEY)));
         return condition;
