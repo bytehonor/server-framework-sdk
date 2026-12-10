@@ -37,6 +37,32 @@ public final class RequestPager {
     }
 
     /**
+     * 只取每页条数，并按 {@link PageLimits#LIMIT_MAX_TOP} 截断。
+     * <p>
+     * 与 {@link #pager(jakarta.servlet.http.HttpServletRequest)} 的区别：本方法对上限做截断，
+     * 用于「批量拉取时防止一次拉太多」的场景；{@code pager()} 不做截断，由调用方自行决定。
+     * </p>
+     *
+     * @param request 请求
+     * @return 每页条数，不超过硬上限
+     */
+    public static int limit(HttpServletRequest request) {
+        int limit = pager(request).getLimit();
+        return limit > PageLimits.LIMIT_MAX_TOP ? PageLimits.LIMIT_MAX_TOP : limit;
+    }
+
+    /**
+     * 只取页码，缺省为 {@link PageLimits#PAGE_DEF}。
+     *
+     * @param request 请求
+     * @return 页码，从 1 开始
+     */
+    public static int page(HttpServletRequest request) {
+        int page = IntegerKit.optional(RequestGetter.optional(request, HttpConstants.PAGE_KEY), PageLimits.PAGE_DEF);
+        return page > 0 ? page : PageLimits.PAGE_DEF;
+    }
+
+    /**
      * @param map 请求参数
      * @return 分页参数
      */
