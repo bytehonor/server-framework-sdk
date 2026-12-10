@@ -14,17 +14,17 @@ import com.bytehonor.sdk.framework.lang.bean.meta.MetaField;
 import com.bytehonor.sdk.framework.lang.bean.meta.MetaModel;
 import com.bytehonor.sdk.framework.lang.bean.meta.MetaParser;
 import com.bytehonor.sdk.framework.lang.constant.HttpConstants;
-import com.bytehonor.sdk.framework.lang.constant.SqlOperator;
 import com.bytehonor.sdk.framework.lang.constant.ValueKind;
+import com.bytehonor.sdk.framework.lang.constant.ValueOperator;
 import com.bytehonor.sdk.framework.lang.core.BooleanKit;
 import com.bytehonor.sdk.framework.lang.core.IntegerKit;
 import com.bytehonor.sdk.framework.lang.core.LongKit;
 import com.bytehonor.sdk.framework.lang.core.StringKit;
 import com.bytehonor.sdk.framework.lang.core.Tools;
-import com.bytehonor.sdk.framework.lang.query.ColumnFilter;
-import com.bytehonor.sdk.framework.lang.query.ColumnOrder;
-import com.bytehonor.sdk.framework.lang.query.Pager;
 import com.bytehonor.sdk.framework.lang.query.QueryCondition;
+import com.bytehonor.sdk.framework.lang.query.QueryFilter;
+import com.bytehonor.sdk.framework.lang.query.QueryOrder;
+import com.bytehonor.sdk.framework.lang.query.QueryPager;
 import com.bytehonor.sdk.framework.lang.text.TextSpliter;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -76,7 +76,7 @@ public final class RequestParser {
         return condition;
     }
 
-    public static Pager pager(HttpServletRequest request) {
+    public static QueryPager pager(HttpServletRequest request) {
         RequestParamMap map = map(request);
         return pager(map);
     }
@@ -85,7 +85,7 @@ public final class RequestParser {
      * 解析分页参数。
      * <p>
      * <b>两个默认值必须显式记住</b>：本方法默认 {@code countRequired = true}（Web 列表通常要总数），
-     * 仅在「已翻页且请求带 count 参数」时才读请求值；而 {@link Pager} 自身默认 {@code false}。
+     * 仅在「已翻页且请求带 count 参数」时才读请求值；而 {@link QueryPager} 自身默认 {@code false}。
      * 因此 {@code RequestParser.and(...)} 与 {@code QueryCondition.and()} 造出的条件默认相反。
      * </p>
      * <p>
@@ -95,7 +95,7 @@ public final class RequestParser {
      * @param map 请求参数
      * @return 分页参数
      */
-    public static Pager pager(RequestParamMap map) {
+    public static QueryPager pager(RequestParamMap map) {
         Tools.requireNonNull(map, "map");
 
         int limit = HttpConstants.LIMIT_DEF;
@@ -116,19 +116,19 @@ public final class RequestParser {
         if (offset > 0 && map.has(HttpConstants.COUNT_KEY)) {
             countRequired = BooleanKit.optional(map.get(HttpConstants.COUNT_KEY), false);
         }
-        return Pager.of(countRequired, offset, limit);
+        return QueryPager.of(countRequired, offset, limit);
     }
 
-    public static List<ColumnFilter> filters(MetaModel model, Map<String, String> map) {
+    public static List<QueryFilter> filters(MetaModel model, Map<String, String> map) {
         if (map.isEmpty()) {
-            return new ArrayList<ColumnFilter>();
+            return new ArrayList<QueryFilter>();
         }
-        List<ColumnFilter> filters = new ArrayList<ColumnFilter>(map.size() * 2);
+        List<QueryFilter> filters = new ArrayList<QueryFilter>(map.size() * 2);
         for (Entry<String, String> entry : map.entrySet()) {
             if (IGNORES.contains(entry.getKey())) {
                 continue;
             }
-            ColumnFilter filter = filterNullable(model, entry.getKey(), entry.getValue());
+            QueryFilter filter = filterNullable(model, entry.getKey(), entry.getValue());
             if (filter != null) {
                 filters.add(filter);
             }
@@ -136,15 +136,15 @@ public final class RequestParser {
         return filters;
     }
 
-    public static ColumnFilter filter(MetaModel model, String raw, String value) {
-        ColumnFilter filter = filterNullable(model, raw, value);
+    public static QueryFilter filter(MetaModel model, String raw, String value) {
+        QueryFilter filter = filterNullable(model, raw, value);
         if (filter == null) {
-            return ColumnFilter.non();
+            return QueryFilter.non();
         }
         return filter;
     }
 
-    private static ColumnFilter filterNullable(MetaModel model, String raw, String value) {
+    private static QueryFilter filterNullable(MetaModel model, String raw, String value) {
         if (StringKit.isEmpty(raw) || StringKit.isEmpty(value)) {
             return null; // value 为空字符则丢弃
         }
@@ -153,7 +153,7 @@ public final class RequestParser {
         String column = pair.getKey();
         String opt = pair.getOpt();
 
-        SqlOperator operator = SqlOperator.keyOf(opt);
+        ValueOperator operator = ValueOperator.keyOf(opt);
         if (operator == null) {
             throw new IllegalArgumentException("unsupported operator: " + opt + ", param: " + raw);
         }
@@ -168,21 +168,21 @@ public final class RequestParser {
         String underline = field.getUnderline();
 
         LOG.debug("filter column:{}, opt:{}, kind:{}, raw:{}", column, opt, kind.key(), raw);
-        if (SqlOperator.IN.equals(operator)) {
-            return ColumnFilter.in(underline, TextSpliter.split(value), kind);
+        if (ValueOperator.IN.equals(operator)) {
+            return QueryFilter.in(underline, TextSpliter.split(value), kind);
         }
-        return ColumnFilter.of(underline, kind.parse(value), kind, operator);
+        return QueryFilter.of(underline, kind.parse(value), kind, operator);
     }
 
-    public static List<ColumnOrder> orders(MetaModel model, String value) {
-        List<ColumnOrder> orders = new ArrayList<ColumnOrder>();
+    public static List<QueryOrder> orders(MetaModel model, String value) {
+        List<QueryOrder> orders = new ArrayList<QueryOrder>();
         if (StringKit.isEmpty(value)) {
             return orders;
         }
 
         List<String> list = TextSpliter.split(value);
         for (String src : list) {
-            ColumnOrder order = orderNullable(model, src);
+            QueryOrder order = orderNullable(model, src);
             if (order != null) {
                 orders.add(order);
             }
@@ -190,15 +190,15 @@ public final class RequestParser {
         return orders;
     }
 
-    public static ColumnOrder order(MetaModel model, String value) {
-        ColumnOrder order = orderNullable(model, value);
+    public static QueryOrder order(MetaModel model, String value) {
+        QueryOrder order = orderNullable(model, value);
         if (order == null) {
-            return ColumnOrder.asc("");
+            return QueryOrder.asc("");
         }
         return order;
     }
 
-    private static ColumnOrder orderNullable(MetaModel model, String value) {
+    private static QueryOrder orderNullable(MetaModel model, String value) {
         RequestFieldPair keyOpt = RequestFieldPair.parse(value);
         String column = keyOpt.getKey();
         String opt = keyOpt.getOpt();
@@ -214,11 +214,11 @@ public final class RequestParser {
 
         LOG.debug("doMakeOrder column:{}, opt:{}, value:{}", column, opt, value);
         if (HttpConstants.SORT_DESC.equals(opt)) {
-            return ColumnOrder.desc(column);
+            return QueryOrder.desc(column);
         }
 
         if (HttpConstants.SORT_ASC.equals(opt)) {
-            return ColumnOrder.asc(column);
+            return QueryOrder.asc(column);
         }
         return null;
     }

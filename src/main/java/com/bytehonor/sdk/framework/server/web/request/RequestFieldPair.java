@@ -1,6 +1,6 @@
 package com.bytehonor.sdk.framework.server.web.request;
 
-import com.bytehonor.sdk.framework.lang.constant.SqlOperator;
+import com.bytehonor.sdk.framework.lang.constant.ValueOperator;
 import com.bytehonor.sdk.framework.lang.core.StringKit;
 
 /**
@@ -18,7 +18,7 @@ public class RequestFieldPair {
     /**
      * 默认操作符：等于。
      */
-    public static final String EQ = SqlOperator.EQ.key();
+    public static final String EQ = ValueOperator.EQ.key();
 
     private String key;
 
