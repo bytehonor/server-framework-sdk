@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import com.bytehonor.sdk.framework.lang.constant.QueryLogic;
-import com.bytehonor.sdk.framework.lang.core.map.KeyValueMap;
 import com.bytehonor.sdk.framework.lang.query.QueryCondition;
 
 public class RequestParserTest {
