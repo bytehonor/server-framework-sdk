@@ -20,24 +20,24 @@ public class RequestFieldPair {
      */
     public static final String EQ = ValueOperator.EQ.key();
 
-    private String key;
+    private String field;
 
     private String opt;
 
     public RequestFieldPair() {
-        this.key = "";
+        this.field = "";
         this.opt = EQ;
     }
 
     /**
      * 组装字段与操作符字符串。
      * 
-     * @param key 字段名
+     * @param field 字段名
      * @param opt 操作符
      * @return key__opt 格式字符串
      */
-    public static String make(String key, String opt) {
-        return new StringBuilder().append(key).append(SPL).append(opt).toString();
+    public static String make(String field, String opt) {
+        return new StringBuilder().append(field).append(SPL).append(opt).toString();
     }
 
     /**
@@ -59,20 +59,20 @@ public class RequestFieldPair {
         int at = raw.indexOf(SPL);
         if (at > 0) {
             int length = raw.length();
-            model.setKey(raw.substring(0, at));
+            model.setField(raw.substring(0, at));
             model.setOpt(raw.substring(at + diff, length));
         } else {
-            model.setKey(raw);
+            model.setField(raw);
         }
         return model;
     }
 
-    public String getKey() {
-        return key;
+    public String getField() {
+        return field;
     }
 
-    public void setKey(String key) {
-        this.key = key;
+    public void setField(String field) {
+        this.field = field;
     }
 
     public String getOpt() {

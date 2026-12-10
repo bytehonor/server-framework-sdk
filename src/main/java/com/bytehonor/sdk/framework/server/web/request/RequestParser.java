@@ -150,7 +150,7 @@ public final class RequestParser {
         }
 
         RequestFieldPair pair = RequestFieldPair.parse(raw);
-        String column = pair.getKey();
+        String fieldName = pair.getField();
         String opt = pair.getOpt();
 
         ValueOperator operator = ValueOperator.keyOf(opt);
@@ -158,20 +158,20 @@ public final class RequestParser {
             throw new IllegalArgumentException("unsupported operator: " + opt + ", param: " + raw);
         }
 
-        MetaField field = model.getIfPresent(column);
+        MetaField field = model.getIfPresent(fieldName);
         if (field == null) {
-            LOG.debug("filter field null, column:{}, raw:{}", column, raw);
+            LOG.debug("filter field null, fieldName:{}, raw:{}", fieldName, raw);
             return null;
         }
 
         ValueKind kind = ValueKind.ofName(field.getType());
-        String underline = field.getUnderline();
+        String column = field.getColumn();
 
         LOG.debug("filter column:{}, opt:{}, kind:{}, raw:{}", column, opt, kind.key(), raw);
         if (ValueOperator.IN.equals(operator)) {
-            return QueryFilter.in(underline, TextSpliter.split(value), kind);
+            return QueryFilter.in(column, TextSpliter.split(value), kind);
         }
-        return QueryFilter.of(underline, kind.parse(value), kind, operator);
+        return QueryFilter.of(column, kind.parse(value), kind, operator);
     }
 
     public static List<QueryOrder> orders(MetaModel model, String value) {
@@ -199,26 +199,26 @@ public final class RequestParser {
     }
 
     private static QueryOrder orderNullable(MetaModel model, String value) {
-        RequestFieldPair keyOpt = RequestFieldPair.parse(value);
-        String column = keyOpt.getKey();
-        String opt = keyOpt.getOpt();
-        if (StringKit.isEmpty(column) || StringKit.isEmpty(opt)) {
+        RequestFieldPair pair = RequestFieldPair.parse(value);
+        String fieldName = pair.getField();
+        String opt = pair.getOpt();
+        if (StringKit.isEmpty(fieldName) || StringKit.isEmpty(opt)) {
             LOG.warn("doMakeOrder failed, value:{}", value);
             return null;
         }
 
-        if (model.contains(column) == false) {
+        if (model.contains(fieldName) == false) {
             LOG.warn("doMakeOrder not field, value:{}", value);
             return null;
         }
 
-        LOG.debug("doMakeOrder column:{}, opt:{}, value:{}", column, opt, value);
+        LOG.debug("doMakeOrder fieldName:{}, opt:{}, value:{}", fieldName, opt, value);
         if (HttpConstants.SORT_DESC.equals(opt)) {
-            return QueryOrder.desc(column);
+            return QueryOrder.desc(fieldName);
         }
 
         if (HttpConstants.SORT_ASC.equals(opt)) {
-            return QueryOrder.asc(column);
+            return QueryOrder.asc(fieldName);
         }
         return null;
     }

@@ -12,18 +12,18 @@ public class RequestFieldPairTest {
 
     @Test
     public void test() {
-        String key = "create_at";
+        String field = "create_at";
         String opt = "gt";
-        String raw1 = key + RequestFieldPair.SPL + opt;
+        String raw1 = field + RequestFieldPair.SPL + opt;
         RequestFieldPair modle1 = RequestFieldPair.parse(raw1);
 
-        LOG.info("1 key:{}, opt:{}", modle1.getKey(), modle1.getOpt());
-        boolean isOk1 = key.equals(modle1.getKey()) && opt.equals(modle1.getOpt());
+        LOG.info("1 field:{}, opt:{}", modle1.getField(), modle1.getOpt());
+        boolean isOk1 = field.equals(modle1.getField()) && opt.equals(modle1.getOpt());
 
-        RequestFieldPair modle2 = RequestFieldPair.parse(key);
+        RequestFieldPair modle2 = RequestFieldPair.parse(field);
 
-        LOG.info("2 key:{}, opt:{}", modle2.getKey(), modle2.getOpt());
-        boolean isOk2 = key.equals(modle2.getKey()) && RequestFieldPair.EQ.equals(modle2.getOpt());
+        LOG.info("2 field:{}, opt:{}", modle2.getField(), modle2.getOpt());
+        boolean isOk2 = field.equals(modle2.getField()) && RequestFieldPair.EQ.equals(modle2.getOpt());
 
         assertTrue(isOk1 && isOk2, "*test*");
     }
@@ -35,7 +35,7 @@ public class RequestFieldPairTest {
     public void singleCharColumnShouldSplitOperator() {
         RequestFieldPair pair = RequestFieldPair.parse("x" + RequestFieldPair.SPL + "eq");
 
-        assertTrue("x".equals(pair.getKey()) && "eq".equals(pair.getOpt()), "*singleCharColumn*");
+        assertTrue("x".equals(pair.getField()) && "eq".equals(pair.getOpt()), "*singleCharColumn*");
     }
 
     /**
@@ -45,6 +45,6 @@ public class RequestFieldPairTest {
     public void withoutSeparatorShouldUseDefaultOperator() {
         RequestFieldPair pair = RequestFieldPair.parse("name");
 
-        assertTrue("name".equals(pair.getKey()) && RequestFieldPair.EQ.equals(pair.getOpt()), "*withoutSeparator*");
+        assertTrue("name".equals(pair.getField()) && RequestFieldPair.EQ.equals(pair.getOpt()), "*withoutSeparator*");
     }
 }
