@@ -1,74 +1,40 @@
 package com.bytehonor.sdk.framework.server.web.request;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 import com.bytehonor.sdk.framework.lang.query.QueryCondition;
 
+/**
+ * 门面测试：只验证「分页、过滤、排序三件事被串起来」，细项规则见
+ * {@link RequestFiltersTest} 与 {@link RequestSortsTest}。
+ */
 public class RequestParserTest {
 
     @Test
-    public void test1() {
-
-        RequestParamMap map = new RequestParamMap();
-        map.put("create_at", 123L);
-
-        QueryCondition condition = RequestParser.condition(Student.class, map);
-
-        assertTrue(condition.has(Student::getCreateAt), "*test1*");
-    }
-
-    @Test
-    public void test2() {
-
-        RequestParamMap map = new RequestParamMap();
-        map.put("createAt", 123L);
-
-        QueryCondition condition = RequestParser.condition(Student.class, map);
-
-        assertTrue(condition.has(Student::getCreateAt), "*test2*");
-    }
-
-    /**
-     * 拼错的操作符必须报错，不能静默降级为等值查询。
-     */
-    @Test
-    public void unsupportedOperatorShouldThrow() {
-
-        RequestParamMap map = new RequestParamMap();
-        map.put("createAt__eqt", 123L);
-
-        assertThrows(IllegalArgumentException.class, () -> RequestParser.condition(Student.class, map));
-    }
-
-    /**
-     * 操作符大小写不敏感。
-     */
-    @Test
-    public void upperCaseOperatorShouldWork() {
-
-        RequestParamMap map = new RequestParamMap();
-        map.put("nickname__LIKE", "boy");
-
-        QueryCondition condition = RequestParser.condition(Student.class, map);
-
-        assertTrue(condition.has(Student::getNickname), "*upperCaseOperator*");
-    }
-
-    /**
-     * 值按字段声明类型落地：字符串 "18" 应转成 Integer。
-     */
-    @Test
-    public void valueShouldBeParsedByFieldType() {
-
+    public void conditionShouldAssemblePagerFiltersAndOrders() {
         RequestParamMap map = new RequestParamMap();
         map.put("age__egt", "18");
+        map.put("sort", "createAt__desc");
+        map.put("limit", "5");
+        map.put("offset", "10");
 
         QueryCondition condition = RequestParser.condition(Student.class, map);
 
-        Object value = condition.getFilterSet().getFilters().get(0).getValue();
-        assertTrue(value instanceof Integer, "*valueShouldBeParsedByFieldType*");
+        assertTrue(condition.filtered(), "*filters*");
+        assertTrue(condition.ordered(), "*orders*");
+        assertEquals(5, condition.limit());
+        assertEquals(10, condition.offset());
+    }
+
+    @Test
+    public void conditionShouldBeEmptyWithoutParams() {
+        QueryCondition condition = RequestParser.condition(Student.class, new RequestParamMap());
+
+        assertFalse(condition.filtered());
+        assertFalse(condition.ordered());
     }
 }
