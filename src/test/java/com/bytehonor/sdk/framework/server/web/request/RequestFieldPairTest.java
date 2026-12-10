@@ -6,24 +6,24 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class KeyOptPairTest {
+public class RequestFieldPairTest {
 
-    private static final Logger LOG = LoggerFactory.getLogger(KeyOptPairTest.class);
+    private static final Logger LOG = LoggerFactory.getLogger(RequestFieldPairTest.class);
 
     @Test
     public void test() {
         String key = "create_at";
         String opt = "gt";
-        String raw1 = key + KeyOptPair.SPL + opt;
-        KeyOptPair modle1 = KeyOptPair.parse(raw1);
+        String raw1 = key + RequestFieldPair.SPL + opt;
+        RequestFieldPair modle1 = RequestFieldPair.parse(raw1);
 
         LOG.info("1 key:{}, opt:{}", modle1.getKey(), modle1.getOpt());
         boolean isOk1 = key.equals(modle1.getKey()) && opt.equals(modle1.getOpt());
 
-        KeyOptPair modle2 = KeyOptPair.parse(key);
+        RequestFieldPair modle2 = RequestFieldPair.parse(key);
 
         LOG.info("2 key:{}, opt:{}", modle2.getKey(), modle2.getOpt());
-        boolean isOk2 = key.equals(modle2.getKey()) && KeyOptPair.EQ.equals(modle2.getOpt());
+        boolean isOk2 = key.equals(modle2.getKey()) && RequestFieldPair.EQ.equals(modle2.getOpt());
 
         assertTrue(isOk1 && isOk2, "*test*");
     }
@@ -33,7 +33,7 @@ public class KeyOptPairTest {
      */
     @Test
     public void singleCharColumnShouldSplitOperator() {
-        KeyOptPair pair = KeyOptPair.parse("x" + KeyOptPair.SPL + "eq");
+        RequestFieldPair pair = RequestFieldPair.parse("x" + RequestFieldPair.SPL + "eq");
 
         assertTrue("x".equals(pair.getKey()) && "eq".equals(pair.getOpt()), "*singleCharColumn*");
     }
@@ -43,8 +43,8 @@ public class KeyOptPairTest {
      */
     @Test
     public void withoutSeparatorShouldUseDefaultOperator() {
-        KeyOptPair pair = KeyOptPair.parse("name");
+        RequestFieldPair pair = RequestFieldPair.parse("name");
 
-        assertTrue("name".equals(pair.getKey()) && KeyOptPair.EQ.equals(pair.getOpt()), "*withoutSeparator*");
+        assertTrue("name".equals(pair.getKey()) && RequestFieldPair.EQ.equals(pair.getOpt()), "*withoutSeparator*");
     }
 }

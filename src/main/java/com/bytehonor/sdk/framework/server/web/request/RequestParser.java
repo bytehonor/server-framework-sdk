@@ -55,16 +55,16 @@ public final class RequestParser {
     }
 
     public static QueryCondition and(HttpServletRequest request) {
-        KeyValueMap map = map(request);
+        RequestParamMap map = map(request);
         return QueryCondition.create(pager(map));
     }
 
     public static QueryCondition and(Class<?> clazz, HttpServletRequest request) {
-        KeyValueMap map = map(request);
+        RequestParamMap map = map(request);
         return condition(clazz, map);
     }
 
-    public static QueryCondition condition(Class<?> clazz, KeyValueMap map) {
+    public static QueryCondition condition(Class<?> clazz, RequestParamMap map) {
         Tools.requireNonNull(clazz, "clazz");
         Tools.requireNonNull(map, "map");
 
@@ -77,7 +77,7 @@ public final class RequestParser {
     }
 
     public static Pager pager(HttpServletRequest request) {
-        KeyValueMap map = map(request);
+        RequestParamMap map = map(request);
         return pager(map);
     }
 
@@ -95,7 +95,7 @@ public final class RequestParser {
      * @param map 请求参数
      * @return 分页参数
      */
-    public static Pager pager(KeyValueMap map) {
+    public static Pager pager(RequestParamMap map) {
         Tools.requireNonNull(map, "map");
 
         int limit = HttpConstants.LIMIT_DEF;
@@ -149,7 +149,7 @@ public final class RequestParser {
             return null; // value 为空字符则丢弃
         }
 
-        KeyOptPair pair = KeyOptPair.parse(raw);
+        RequestFieldPair pair = RequestFieldPair.parse(raw);
         String column = pair.getKey();
         String opt = pair.getOpt();
 
@@ -199,7 +199,7 @@ public final class RequestParser {
     }
 
     private static ColumnOrder orderNullable(MetaModel model, String value) {
-        KeyOptPair keyOpt = KeyOptPair.parse(value);
+        RequestFieldPair keyOpt = RequestFieldPair.parse(value);
         String column = keyOpt.getKey();
         String opt = keyOpt.getOpt();
         if (StringKit.isEmpty(column) || StringKit.isEmpty(opt)) {
@@ -227,9 +227,9 @@ public final class RequestParser {
      * @param request
      * @return
      */
-    public static KeyValueMap map(HttpServletRequest request) {
+    public static RequestParamMap map(HttpServletRequest request) {
         Tools.requireNonNull(request, "request");
-        KeyValueMap map = new KeyValueMap();
+        RequestParamMap map = new RequestParamMap();
 
         Enumeration<String> names = request.getParameterNames();
         while (names.hasMoreElements()) {

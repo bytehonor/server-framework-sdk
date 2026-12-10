@@ -8,7 +8,7 @@ import com.bytehonor.sdk.framework.lang.core.StringKit;
  * 
  * @author lijianqiang
  */
-public class KeyOptPair {
+public class RequestFieldPair {
 
     /**
      * 字段与操作符的分隔符。
@@ -24,7 +24,7 @@ public class KeyOptPair {
 
     private String opt;
 
-    public KeyOptPair() {
+    public RequestFieldPair() {
         this.key = "";
         this.opt = EQ;
     }
@@ -50,8 +50,8 @@ public class KeyOptPair {
      * @param raw 原始字符串
      * @return 解析后的对象，空值时返回默认对象
      */
-    public static KeyOptPair parse(String raw) {
-        KeyOptPair model = new KeyOptPair();
+    public static RequestFieldPair parse(String raw) {
+        RequestFieldPair model = new RequestFieldPair();
         if (StringKit.isEmpty(raw)) {
             return model;
         }

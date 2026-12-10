@@ -11,19 +11,19 @@ import com.bytehonor.sdk.framework.lang.core.StringKit;
  *
  * @author lijianqiang
  */
-public class KeyValueMap {
+public class RequestParamMap {
 
     private final Map<String, String> map;
 
-    public KeyValueMap() {
+    public RequestParamMap() {
         this.map = new HashMap<String, String>();
     }
 
-    public static KeyValueMap create() {
-        return new KeyValueMap();
+    public static RequestParamMap create() {
+        return new RequestParamMap();
     }
 
-    public KeyValueMap put(String key, Integer value) {
+    public RequestParamMap put(String key, Integer value) {
         Objects.requireNonNull(key, "key");
         if (value != null) {
             this.map.put(key, value.toString());
@@ -31,7 +31,7 @@ public class KeyValueMap {
         return this;
     }
 
-    public KeyValueMap put(String key, Long value) {
+    public RequestParamMap put(String key, Long value) {
         Objects.requireNonNull(key, "key");
         if (value != null) {
             this.map.put(key, value.toString());
@@ -39,7 +39,7 @@ public class KeyValueMap {
         return this;
     }
 
-    public KeyValueMap put(String key, Boolean value) {
+    public RequestParamMap put(String key, Boolean value) {
         Objects.requireNonNull(key, "key");
         if (value != null) {
             this.map.put(key, value.toString());
@@ -47,7 +47,7 @@ public class KeyValueMap {
         return this;
     }
 
-    public KeyValueMap put(String key, Double value) {
+    public RequestParamMap put(String key, Double value) {
         Objects.requireNonNull(key, "key");
         if (value != null) {
             this.map.put(key, value.toString());
@@ -55,7 +55,7 @@ public class KeyValueMap {
         return this;
     }
 
-    public KeyValueMap put(String key, String value) {
+    public RequestParamMap put(String key, String value) {
         Objects.requireNonNull(key, "key");
         if (StringKit.isEmpty(value) == false) {
             this.map.put(key, value);
