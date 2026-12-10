@@ -14,6 +14,7 @@ import com.bytehonor.sdk.framework.lang.bean.meta.MetaField;
 import com.bytehonor.sdk.framework.lang.bean.meta.MetaModel;
 import com.bytehonor.sdk.framework.lang.bean.meta.MetaParser;
 import com.bytehonor.sdk.framework.lang.constant.HttpConstants;
+import com.bytehonor.sdk.framework.lang.constant.PageLimits;
 import com.bytehonor.sdk.framework.lang.constant.ValueKind;
 import com.bytehonor.sdk.framework.lang.constant.ValueOperator;
 import com.bytehonor.sdk.framework.lang.core.BooleanKit;
@@ -98,18 +99,18 @@ public final class RequestParser {
     public static QueryPager pager(RequestParamMap map) {
         Tools.requireNonNull(map, "map");
 
-        int limit = HttpConstants.LIMIT_DEF;
+        int limit = PageLimits.LIMIT_DEF;
         if (map.has(HttpConstants.LIMIT_KEY)) {
-            limit = IntegerKit.optional(map.get(HttpConstants.LIMIT_KEY), HttpConstants.LIMIT_DEF);
+            limit = IntegerKit.optional(map.get(HttpConstants.LIMIT_KEY), PageLimits.LIMIT_DEF);
         }
 
-        int offset = HttpConstants.OFFSET_DEF;
+        int offset = PageLimits.OFFSET_DEF;
         if (map.has(HttpConstants.PAGE_KEY)) {
-            int page = IntegerKit.optional(map.get(HttpConstants.PAGE_KEY), HttpConstants.PAGE_DEF);
+            int page = IntegerKit.optional(map.get(HttpConstants.PAGE_KEY), PageLimits.PAGE_DEF);
             offset = (page - 1) * limit;
         }
         if (map.has(HttpConstants.OFFSET_KEY)) {
-            offset = IntegerKit.optional(map.get(HttpConstants.OFFSET_KEY), HttpConstants.OFFSET_DEF);
+            offset = IntegerKit.optional(map.get(HttpConstants.OFFSET_KEY), PageLimits.OFFSET_DEF);
         }
 
         boolean counted = true;
@@ -245,9 +246,9 @@ public final class RequestParser {
      * @return
      */
     public static int limit(HttpServletRequest request) {
-        int res = IntegerKit.optional(optional(request, HttpConstants.LIMIT_KEY), HttpConstants.LIMIT_DEF);
-        if (res > HttpConstants.LIMIT_MAX_TOP) {
-            res = HttpConstants.LIMIT_MAX_TOP;
+        int res = IntegerKit.optional(optional(request, HttpConstants.LIMIT_KEY), PageLimits.LIMIT_DEF);
+        if (res > PageLimits.LIMIT_MAX_TOP) {
+            res = PageLimits.LIMIT_MAX_TOP;
         }
         return res;
     }
@@ -257,7 +258,7 @@ public final class RequestParser {
      * @return
      */
     public static int offset(HttpServletRequest request) {
-        return IntegerKit.optional(optional(request, HttpConstants.OFFSET_KEY), HttpConstants.OFFSET_DEF);
+        return IntegerKit.optional(optional(request, HttpConstants.OFFSET_KEY), PageLimits.OFFSET_DEF);
     }
 
     /**
@@ -265,7 +266,7 @@ public final class RequestParser {
      * @return
      */
     public static int page(HttpServletRequest request) {
-        return IntegerKit.optional(optional(request, HttpConstants.PAGE_KEY), HttpConstants.PAGE_DEF);
+        return IntegerKit.optional(optional(request, HttpConstants.PAGE_KEY), PageLimits.PAGE_DEF);
     }
 
     /**
