@@ -28,4 +28,23 @@ public class KeyOptPairTest {
         assertTrue(isOk1 && isOk2, "*test*");
     }
 
+    /**
+     * 单字符列名 + 操作符必须能正确拆开：曾经分隔符位置要求大于 1，会把整串当列名。
+     */
+    @Test
+    public void singleCharColumnShouldSplitOperator() {
+        KeyOptPair pair = KeyOptPair.parse("x" + KeyOptPair.SPL + "eq");
+
+        assertTrue("x".equals(pair.getKey()) && "eq".equals(pair.getOpt()), "*singleCharColumn*");
+    }
+
+    /**
+     * 无分隔符时整串作为列名，操作符取默认等值。
+     */
+    @Test
+    public void withoutSeparatorShouldUseDefaultOperator() {
+        KeyOptPair pair = KeyOptPair.parse("name");
+
+        assertTrue("name".equals(pair.getKey()) && KeyOptPair.EQ.equals(pair.getOpt()), "*withoutSeparator*");
+    }
 }

@@ -42,7 +42,11 @@ public class KeyOptPair {
 
     /**
      * 解析字段与操作符组合字符串。
-     * 
+     * <p>
+     * 分隔符位置允许为 1，因此单字符列名（如 {@code x__eq}）也能正确拆出操作符；
+     * 早期实现要求位置大于 1，会把整串当作列名，导致该条件静默失效。
+     * </p>
+     *
      * @param raw 原始字符串
      * @return 解析后的对象，空值时返回默认对象
      */
@@ -53,7 +57,7 @@ public class KeyOptPair {
         }
         int diff = 2;
         int at = raw.indexOf(SPL);
-        if (at > 1) {
+        if (at > 0) {
             int length = raw.length();
             model.setKey(raw.substring(0, at));
             model.setOpt(raw.substring(at + diff, length));
