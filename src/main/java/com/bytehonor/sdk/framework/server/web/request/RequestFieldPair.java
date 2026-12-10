@@ -18,7 +18,7 @@ public class RequestFieldPair {
     /**
      * 默认操作符：等于。
      */
-    public static final String EQ = ValueOperator.EQ.key();
+    public static final String EQ = ValueOperator.EQ.code();
 
     private String field;
 

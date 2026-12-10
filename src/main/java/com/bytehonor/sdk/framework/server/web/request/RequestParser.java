@@ -153,7 +153,7 @@ public final class RequestParser {
         String fieldName = pair.getField();
         String opt = pair.getOpt();
 
-        ValueOperator operator = ValueOperator.keyOf(opt);
+        ValueOperator operator = ValueOperator.codeOf(opt);
         if (operator == null) {
             throw new IllegalArgumentException("unsupported operator: " + opt + ", param: " + raw);
         }
@@ -164,10 +164,10 @@ public final class RequestParser {
             return null;
         }
 
-        ValueKind kind = ValueKind.ofName(field.getType());
+        ValueKind kind = field.getKind();
         String column = field.getColumn();
 
-        LOG.debug("filter column:{}, opt:{}, kind:{}, raw:{}", column, opt, kind.key(), raw);
+        LOG.debug("filter column:{}, opt:{}, kind:{}, raw:{}", column, opt, kind.code(), raw);
         if (ValueOperator.IN.equals(operator)) {
             return QueryFilter.in(column, TextSpliter.split(value), kind);
         }
