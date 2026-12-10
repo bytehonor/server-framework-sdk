@@ -16,8 +16,8 @@ import jakarta.servlet.http.HttpServletRequest;
  * <ul>
  * <li>{@link RequestGetter}：HTTP 参数取值；</li>
  * <li>{@link RequestPager}：分页解析；</li>
- * <li>{@link RequestFilters}：过滤装配（列名白名单、类型落地、操作符合法性）；</li>
- * <li>{@link RequestSorts}：排序解析。</li>
+ * <li>{@link RequestFilter}：过滤装配（列名白名单、类型落地、操作符合法性）；</li>
+ * <li>{@link RequestOrder}：排序解析。</li>
  * </ul>
  * <p>
  * 装配规则：分页、过滤、排序全部基于同一个 {@link RequestParamMap}，不会二次读取 request。
@@ -65,8 +65,8 @@ public final class RequestParser {
         MetaModel model = MetaParser.parse(clazz);
 
         QueryCondition condition = QueryCondition.create(RequestPager.pager(map));
-        condition.filters(RequestFilters.filters(model, map.map()));
-        condition.orders(RequestSorts.orders(model, map.get(HttpConstants.SORT_KEY)));
+        condition.filters(RequestFilter.filters(model, map.map()));
+        condition.orders(RequestOrder.orders(model, map.get(HttpConstants.SORT_KEY)));
         return condition;
     }
 }

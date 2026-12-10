@@ -22,11 +22,11 @@ import com.bytehonor.sdk.framework.lang.text.TextSpliter;
  *
  * @author lijianqiang
  */
-public final class RequestSorts {
+public final class RequestOrder {
 
-    private static final Logger LOG = LoggerFactory.getLogger(RequestSorts.class);
+    private static final Logger LOG = LoggerFactory.getLogger(RequestOrder.class);
 
-    private RequestSorts() {
+    private RequestOrder() {
     }
 
     /**

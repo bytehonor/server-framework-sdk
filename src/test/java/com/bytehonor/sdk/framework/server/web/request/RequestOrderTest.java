@@ -11,7 +11,7 @@ import com.bytehonor.sdk.framework.lang.bean.meta.MetaModel;
 import com.bytehonor.sdk.framework.lang.bean.meta.MetaParser;
 import com.bytehonor.sdk.framework.lang.query.QueryOrder;
 
-public class RequestSortsTest {
+public class RequestOrderTest {
 
     private static final MetaModel MODEL = MetaParser.parse(Student.class);
 
@@ -20,7 +20,7 @@ public class RequestSortsTest {
      */
     @Test
     public void ordersShouldParseMultiple() {
-        List<QueryOrder> orders = RequestSorts.orders(MODEL, "createAt__desc,age__asc");
+        List<QueryOrder> orders = RequestOrder.orders(MODEL, "createAt__desc,age__asc");
 
         assertEquals(2, orders.size());
 
@@ -36,7 +36,7 @@ public class RequestSortsTest {
      */
     @Test
     public void unknownFieldShouldBeDropped() {
-        List<QueryOrder> orders = RequestSorts.orders(MODEL, "nope__desc,age__asc");
+        List<QueryOrder> orders = RequestOrder.orders(MODEL, "nope__desc,age__asc");
 
         assertEquals(1, orders.size());
         assertEquals("age", orders.get(0).getColumn());
@@ -47,7 +47,7 @@ public class RequestSortsTest {
      */
     @Test
     public void unknownDirectionShouldBeDropped() {
-        assertTrue(RequestSorts.orders(MODEL, "createAt__sideways").isEmpty());
+        assertTrue(RequestOrder.orders(MODEL, "createAt__sideways").isEmpty());
     }
 
     /**
@@ -55,6 +55,6 @@ public class RequestSortsTest {
      */
     @Test
     public void emptyShouldReturnEmpty() {
-        assertTrue(RequestSorts.orders(MODEL, "").isEmpty());
+        assertTrue(RequestOrder.orders(MODEL, "").isEmpty());
     }
 }

@@ -10,7 +10,7 @@ import com.bytehonor.sdk.framework.lang.query.QueryCondition;
 
 /**
  * 门面测试：只验证「分页、过滤、排序三件事被串起来」，细项规则见
- * {@link RequestFiltersTest} 与 {@link RequestSortsTest}。
+ * {@link RequestFilterTest} 与 {@link RequestOrderTest}。
  */
 public class RequestParserTest {
 

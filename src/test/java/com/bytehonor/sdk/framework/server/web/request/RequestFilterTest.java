@@ -14,7 +14,7 @@ import com.bytehonor.sdk.framework.lang.bean.meta.MetaModel;
 import com.bytehonor.sdk.framework.lang.bean.meta.MetaParser;
 import com.bytehonor.sdk.framework.lang.query.QueryFilter;
 
-public class RequestFiltersTest {
+public class RequestFilterTest {
 
     private static final MetaModel MODEL = MetaParser.parse(Student.class);
 
@@ -29,7 +29,7 @@ public class RequestFiltersTest {
      */
     @Test
     public void columnNameShouldMatch() {
-        List<QueryFilter> filters = RequestFilters.filters(MODEL, params("create_at", "123"));
+        List<QueryFilter> filters = RequestFilter.filters(MODEL, params("create_at", "123"));
 
         assertEquals(1, filters.size());
         assertEquals("create_at", filters.get(0).getColumn());
@@ -40,7 +40,7 @@ public class RequestFiltersTest {
      */
     @Test
     public void camelNameShouldMatch() {
-        List<QueryFilter> filters = RequestFilters.filters(MODEL, params("createAt", "123"));
+        List<QueryFilter> filters = RequestFilter.filters(MODEL, params("createAt", "123"));
 
         assertEquals(1, filters.size());
         assertEquals("create_at", filters.get(0).getColumn());
@@ -52,7 +52,7 @@ public class RequestFiltersTest {
     @Test
     public void unsupportedOperatorShouldThrow() {
         assertThrows(IllegalArgumentException.class,
-                () -> RequestFilters.filters(MODEL, params("createAt__eqt", "123")));
+                () -> RequestFilter.filters(MODEL, params("createAt__eqt", "123")));
     }
 
     /**
@@ -60,7 +60,7 @@ public class RequestFiltersTest {
      */
     @Test
     public void upperCaseOperatorShouldWork() {
-        List<QueryFilter> filters = RequestFilters.filters(MODEL, params("nickname__LIKE", "boy"));
+        List<QueryFilter> filters = RequestFilter.filters(MODEL, params("nickname__LIKE", "boy"));
 
         assertEquals(1, filters.size());
         assertEquals("nickname", filters.get(0).getColumn());
@@ -71,7 +71,7 @@ public class RequestFiltersTest {
      */
     @Test
     public void valueShouldBeParsedByFieldType() {
-        List<QueryFilter> filters = RequestFilters.filters(MODEL, params("age__egt", "18"));
+        List<QueryFilter> filters = RequestFilter.filters(MODEL, params("age__egt", "18"));
 
         assertTrue(filters.get(0).getValue() instanceof Integer);
     }
@@ -81,7 +81,7 @@ public class RequestFiltersTest {
      */
     @Test
     public void unknownFieldShouldBeDropped() {
-        assertTrue(RequestFilters.filters(MODEL, params("nope", "1")).isEmpty());
+        assertTrue(RequestFilter.filters(MODEL, params("nope", "1")).isEmpty());
     }
 
     /**
@@ -94,6 +94,6 @@ public class RequestFiltersTest {
         map.put("sort", "createAt__desc");
         map.put("count", "true");
 
-        assertTrue(RequestFilters.filters(MODEL, map).isEmpty());
+        assertTrue(RequestFilter.filters(MODEL, map).isEmpty());
     }
 }

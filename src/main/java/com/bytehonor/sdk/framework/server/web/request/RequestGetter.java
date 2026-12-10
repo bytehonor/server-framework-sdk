@@ -16,7 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * </p>
  * <ul>
  * <li>取值缺失时 {@code Optional} 系列返回默认值或 {@code null}，{@code Required} 系列直接抛错；</li>
- * <li>不做列名白名单校验——那是 {@link RequestFilters} 的职责；</li>
+ * <li>不做列名白名单校验——那是 {@link RequestFilter} 的职责；</li>
  * <li>不处理分页语义——分页见 {@link RequestPager}。</li>
  * </ul>
  *

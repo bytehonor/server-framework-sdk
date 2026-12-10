@@ -33,9 +33,9 @@ import com.bytehonor.sdk.framework.lang.text.TextSpliter;
  *
  * @author lijianqiang
  */
-public final class RequestFilters {
+public final class RequestFilter {
 
-    private static final Logger LOG = LoggerFactory.getLogger(RequestFilters.class);
+    private static final Logger LOG = LoggerFactory.getLogger(RequestFilter.class);
 
     /**
      * 控制参数白名单：不属于业务字段，装配过滤时跳过。
@@ -43,7 +43,7 @@ public final class RequestFilters {
     private static final Set<String> IGNORES = Set.of(HttpConstants.COUNT_KEY, HttpConstants.LIMIT_KEY,
             HttpConstants.OFFSET_KEY, HttpConstants.PAGE_KEY, HttpConstants.SORT_KEY, "token");
 
-    private RequestFilters() {
+    private RequestFilter() {
     }
 
     /**
