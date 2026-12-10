@@ -84,7 +84,7 @@ public final class RequestParser {
     /**
      * 解析分页参数。
      * <p>
-     * <b>两个默认值必须显式记住</b>：本方法默认 {@code countRequired = true}（Web 列表通常要总数），
+     * <b>两个默认值必须显式记住</b>：本方法默认 {@code counted = true}（Web 列表通常要总数），
      * 仅在「已翻页且请求带 count 参数」时才读请求值；而 {@link QueryPager} 自身默认 {@code false}。
      * 因此 {@code RequestParser.and(...)} 与 {@code QueryCondition.and()} 造出的条件默认相反。
      * </p>
@@ -112,11 +112,11 @@ public final class RequestParser {
             offset = IntegerKit.optional(map.get(HttpConstants.OFFSET_KEY), HttpConstants.OFFSET_DEF);
         }
 
-        boolean countRequired = true;
+        boolean counted = true;
         if (offset > 0 && map.has(HttpConstants.COUNT_KEY)) {
-            countRequired = BooleanKit.optional(map.get(HttpConstants.COUNT_KEY), false);
+            counted = BooleanKit.optional(map.get(HttpConstants.COUNT_KEY), false);
         }
-        return QueryPager.of(countRequired, offset, limit);
+        return QueryPager.of(counted, offset, limit);
     }
 
     public static List<QueryFilter> filters(MetaModel model, Map<String, String> map) {
@@ -238,14 +238,6 @@ public final class RequestParser {
         }
 
         return map;
-    }
-
-    /**
-     * @param request
-     * @return
-     */
-    public static boolean counted(HttpServletRequest request) {
-        return BooleanKit.optional(optional(request, HttpConstants.COUNT_KEY), false);
     }
 
     /**

@@ -7,7 +7,7 @@ import com.bytehonor.sdk.framework.server.web.constant.StandardCode;
  * @author lijianqiang
  *
  */
-public class ErrorConvertor {
+public class ErrorConverter {
 
     public static JsonResponse<?> convert(Exception e) {
         return bad(e);

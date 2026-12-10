@@ -10,9 +10,9 @@ import com.bytehonor.sdk.framework.server.web.constant.StandardCode;
  * @author lijianqiang
  *
  */
-public class ResponseConvertor {
+public class ResponseConverter {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ResponseConvertor.class);
+    private static final Logger LOG = LoggerFactory.getLogger(ResponseConverter.class);
 
     public static JsonResponse<?> convert(Object body) {
         if (body == null) {

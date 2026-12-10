@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.bytehonor.sdk.concept.applet.response.JsonResponse;
-import com.bytehonor.sdk.framework.server.exception.ErrorConvertor;
+import com.bytehonor.sdk.framework.server.exception.ErrorConverter;
 
 /**
  * 
@@ -23,7 +23,7 @@ public class GlobalExceptionAdvisor {
     @ExceptionHandler(value = Exception.class)
     public final JsonResponse<?> globalErrorHandler(Exception ex) {
         LOG.error("globalErrorHandler", ex);
-        return ErrorConvertor.convert(ex);
+        return ErrorConverter.convert(ex);
     }
 
 }

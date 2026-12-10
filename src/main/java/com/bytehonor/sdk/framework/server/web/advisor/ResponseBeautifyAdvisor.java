@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 import com.bytehonor.sdk.framework.server.annotation.ResponseWrap;
-import com.bytehonor.sdk.framework.server.web.response.ResponseConvertor;
+import com.bytehonor.sdk.framework.server.web.response.ResponseConverter;
 
 /**
  * @author lijianqiang
@@ -44,7 +44,7 @@ public final class ResponseBeautifyAdvisor implements ResponseBodyAdvice<Object>
         if (body == null) {
             LOG.error("BODY NULL, uri{}", request.getURI().getPath());
             response.setStatusCode(HttpStatus.UNPROCESSABLE_CONTENT);
-            return ResponseConvertor.bodyNull();
+            return ResponseConverter.bodyNull();
         }
 
         if (MediaType.TEXT_HTML.equals(selectedContentType)) {
@@ -61,6 +61,6 @@ public final class ResponseBeautifyAdvisor implements ResponseBodyAdvice<Object>
         response.setStatusCode(HttpStatus.OK);
 
         // 结果统一转换
-        return ResponseConvertor.convert(body);
+        return ResponseConverter.convert(body);
     }
 }
