@@ -31,16 +31,6 @@ public final class RequestParser {
     }
 
     /**
-     * 只解析分页，不装配过滤与排序。
-     *
-     * @param request 请求
-     * @return 条件（分页已设置，过滤与排序为空）
-     */
-    public static QueryCondition and(HttpServletRequest request) {
-        return QueryCondition.plain(RequestPager.pager(request));
-    }
-
-    /**
      * 按实体元数据解析分页、过滤与排序。
      *
      * @param clazz 实体类型

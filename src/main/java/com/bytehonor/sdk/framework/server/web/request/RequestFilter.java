@@ -41,7 +41,7 @@ public final class RequestFilter {
      * 控制参数白名单：不属于业务字段，装配过滤时跳过。
      */
     private static final Set<String> IGNORES = Set.of(HttpConstants.COUNT_KEY, HttpConstants.LIMIT_KEY,
-            HttpConstants.OFFSET_KEY, HttpConstants.PAGE_KEY, HttpConstants.SORT_KEY, "token");
+            HttpConstants.OFFSET_KEY, HttpConstants.PAGE_KEY, HttpConstants.SORT_KEY, HttpConstants.TOKEN_KEY);
 
     private RequestFilter() {
     }
