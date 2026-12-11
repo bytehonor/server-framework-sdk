@@ -17,6 +17,6 @@ public class FeignRequestInterceptor implements RequestInterceptor {
 //            String accessToken = request.getHeader("Authorization");
 //            template.header("Authorization", "Bearer " + accessToken);
 //        }
-        template.header(ServerFeignConstants.X_FEIGN, ServerContext.self().getId());
+        template.header(ServerFeignConstants.X_SERVER, ServerContext.self().getId());
     }
 }
