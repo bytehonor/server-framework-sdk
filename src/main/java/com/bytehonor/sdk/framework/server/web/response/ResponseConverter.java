@@ -16,7 +16,7 @@ public class ResponseConverter {
 
     public static JsonResponse<?> convert(Object body) {
         if (body == null) {
-            bodyNull();
+            return bodyNull();
         }
 
         try {
