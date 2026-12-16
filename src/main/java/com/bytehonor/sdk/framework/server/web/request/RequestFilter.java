@@ -16,7 +16,7 @@ import com.bytehonor.sdk.framework.lang.constant.ValueKind;
 import com.bytehonor.sdk.framework.lang.constant.ValueOperator;
 import com.bytehonor.sdk.framework.lang.core.StringKit;
 import com.bytehonor.sdk.framework.lang.query.QueryFilter;
-import com.bytehonor.sdk.framework.lang.text.TextSpliter;
+import com.bytehonor.sdk.framework.lang.text.TextSplitter;
 
 /**
  * 过滤条件装配：把「参数名 + 参数值」转成 {@link QueryFilter} 列表。
@@ -107,7 +107,7 @@ public final class RequestFilter {
 
         LOG.debug("filter column:{}, opt:{}, kind:{}, raw:{}", column, opt, kind.code(), raw);
         if (ValueOperator.IN.equals(operator)) {
-            return QueryFilter.in(column, TextSpliter.split(value), kind);
+            return QueryFilter.in(column, TextSplitter.split(value), kind);
         }
         return QueryFilter.of(column, kind.parse(value), kind, operator);
     }

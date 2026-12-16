@@ -11,7 +11,7 @@ import com.bytehonor.sdk.framework.lang.bean.meta.MetaModel;
 import com.bytehonor.sdk.framework.lang.constant.HttpConstants;
 import com.bytehonor.sdk.framework.lang.core.StringKit;
 import com.bytehonor.sdk.framework.lang.query.QueryOrder;
-import com.bytehonor.sdk.framework.lang.text.TextSpliter;
+import com.bytehonor.sdk.framework.lang.text.TextSplitter;
 
 /**
  * 排序条件装配：把 {@code sort} 参数转成 {@link QueryOrder} 列表。
@@ -40,7 +40,7 @@ public final class RequestOrder {
             return orders;
         }
 
-        List<String> list = TextSpliter.split(value);
+        List<String> list = TextSplitter.split(value);
         for (String src : list) {
             QueryOrder order = orderNullable(model, src);
             if (order != null) {
