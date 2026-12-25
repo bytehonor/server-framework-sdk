@@ -27,7 +27,11 @@ public final class ResponseStandardAdvisor implements ResponseBodyAdvice<Object>
 
     @Override
     public boolean supports(MethodParameter returnType, Class<? extends HttpMessageConverter<?>> converterType) {
-        return returnType.hasMethodAnnotation(IGNORE) == false;
+        if (returnType.hasMethodAnnotation(IGNORE)) {
+            return false;
+        }
+        // 仅包装具备 JSON 写出能力的转换器；String / byte[] / Resource 等原始响应不包装
+        return AdvisorSupport.isJsonConverter(converterType);
     }
 
     @Override
@@ -36,7 +40,12 @@ public final class ResponseStandardAdvisor implements ResponseBodyAdvice<Object>
             ServerHttpResponse response) {
 
         if (LOG.isDebugEnabled()) {
-            LOG.debug("MediaType: {}", selectedContentType.toString());
+            LOG.debug("MediaType: {}", selectedContentType);
+        }
+
+        // 已是错误响应（BasicErrorController、ResponseEntity 4xx/5xx 等）：不包装、不改状态码
+        if (AdvisorSupport.statusCode(response) >= 400) {
+            return body;
         }
 
         // 统一JsonResponse格式，在ResponseInterceptor中解包

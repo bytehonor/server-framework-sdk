@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 1 | HTTP `limit=-1` 触发全量查询（jdbc 侧存在有意设计的“不分页”能力） | 只收口 HTTP 边界，先确认是否有人依赖 | **已解决**：只改 `RequestPager`，非正数回退默认值，上限 1000 |
 | 2 | `ServerContext.env` 未赋值导致 `SpringServer.property()` 必 NPE | 只补一行赋值，其余加固拆开 | **已解决**：`init` 补 `self().env = env;` |
-| 3 | 响应包装与异常映射（类级注解失效、String 返回被包装、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 待讨论 |
+| 3 | 响应包装与异常映射（类级注解、String 返回、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 已解决：3A、3B、3C、3D、3F 按 3.4 实施；3E 搁置 |
 | 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | 待讨论 |
 | 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 待讨论 |
 | 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | 待讨论 |
@@ -71,37 +71,82 @@
 
 ---
 
-## 3. 响应包装与异常映射
+## 3. 响应包装与异常映射（讨论中）
 
-先列出事实，**其中 HTTP 状态码一项涉及平台现有契约，需要先拍板**。
+### 3.1 已澄清 / 已定调
 
-### 3.1 现状（文件与行为）
+- **3A 类级注解**：`@ResponseNotWrap` / `@ResponseWrap` 仅方法级生效，按当前设计，不算缺陷。
+  - 备注（可选，不改行为）：两个注解的 `@Target` 仍写着 `{TYPE, METHOD}`，容易误以为类上可写；可考虑去掉 `TYPE` 或在 Javadoc 说明，待定。
+- **3E 强制 HTTP 200**：搁置，本轮不讨论（平台既有契约证据见 3.4）。
 
-- `ResponseStandardAdvisor`（所有 18 个 server 启动类均标注 `@ServerStandard`，`@ServerBeautify` 使用 0 处）：
-  - `supports`/`beforeBodyWrite` 用 `returnType.hasMethodAnnotation(...)` 判断 `@ResponseNotWrap`；注解本身声明了 `@Target({TYPE, METHOD})`，但 **类上标注不起作用**（Spring 7.1.1 `hasMethodAnnotation` 只查方法注解）。
-  - 对所有非 `@ResponseNotWrap` 方法生效，包括 `@RestController` 返回 `String` 的方法：Spring 已按原返回类型选中 `StringHttpMessageConverter`，advice 把 body 换成 `JsonResponse` 后写出强转失败。现有命中点：`access-proxy-server/.../WechatController.java:18`、`common-basic-server/.../AliyunOssController.java:46`（均返回 `String` 且无注解）。
-  - 无条件 `response.setStatusCode(HttpStatus.OK)`：已处于 4xx/5xx 的响应（`ResponseEntity` 错误、异常处理器、Boot 默认 `/error` 的 `BasicErrorController`）也会被改成 HTTP 200 并包成 `code=0, message=success, data=错误详情`。
-  - `body == null` 时返回 422 + `code=111, message=METHOD_RETURN_NULL`。
-- `GlobalExceptionAdvisor` + `ErrorConverter`：
-  - 捕获 `Exception`，一律返回 `code=400, message=ex.getMessage()`；`StandardException` 的业务 `code` 被丢弃（server 项目里有 13 个 `StandardException` 子类，如 `CommonBasicServerException(3, ...)`）；NPE / SQL 等未预期异常的原始消息会透传给客户端；每个 4xx 都按 `LOG.error` 打印堆栈。
-- `ResponseBeautifyAdvisor`：仅方法级 `@ResponseWrap` 生效（4 处，均在 `spring-server-demo`），同样强制 200。
+### 3.2 `String` 返回被包装：实际是 Accept 依赖，不是必然报错
 
-### 3.2 影响面（与上一轮判断不同的地方）
+用 MockMvc standalone 复现（`ResponseStandardAdvisor` + `GlobalExceptionAdvisor` + 一个与 `access-proxy-server/.../WechatController.java:18` 相同的 `@RestController` 方法 `public String login()` 返回 `"redirect:https://www.bytehonor.cn"`），同一路径不同 `Accept` 的结果：
 
-- `cloud-gateway-server/.../GatewayControllerAdvisor.java:17-23` 明确写了 `@ResponseStatus(code = HttpStatus.OK)`，异常也返回 HTTP 200 + `JsonResponse.error(StandardCode.BAD_REQUEST, ...)`。
-- 前端 `web/hertz-web-app/src/util/request.js:35-60`：只在 axios 的 **2xx 成功分支**里读取 `body.code`，`code !== 0` 时 `Promise.reject(body.message)`，`code === 1001`（token 过期）触发 `expired()`；非 2xx 会进入 axios error 分支（`AxiosError`，取不到业务 message，1001 逻辑也不会触发）。
-- 13 个 server 引入 `spring-cloud-starter-openfeign`；Feign 接口大量直接返回 `JsonResponse<...>`（`JsonResponse<` 共 172 处，`JsonResponse.safeGet` 20 处），未发现自定义 `ErrorDecoder`。非 2xx 会走 Feign 异常/fallback，而不是返回带业务 code 的 `JsonResponse`。
-- 结论：**“业务错误也返回 HTTP 200 + JsonResponse 信封”看起来是平台既有约定**，把错误改成 4xx/5xx 会同时影响所有前端调用与 13 个 Feign 服务，需要同步改前端拦截器与各服务调用方。
+| Accept | 选中媒体类型 | 结果 |
+| --- | --- | --- |
+| `text/html`（浏览器默认） | text/html | `beforeBodyWrite` 命中 `MediaType.TEXT_HTML.equals(selectedContentType)` 提前 `return body` → 原字符串正常返回 |
+| `*/*`（curl 默认） | text/plain | 不命中 HTML 分支 → 包装成 `JsonResponse` → `StringHttpMessageConverter` 强转失败 → `ClassCastException` 被 `GlobalExceptionAdvisor` 兜住 → HTTP 200 + `{"code":400,"message":"class ...JsonResponse cannot be cast to class java.lang.String ..."}` |
+| `text/plain` | text/plain | 同上，MockMvc 直接抛 `ServletException: Request processing failed: ClassCastException...` |
+| 浏览器完整 Accept（`text/html,application/xhtml+xml,...,*/*;q=0.8`） | text/html | 同第一行，正常返回原字符串 |
 
-### 3.3 建议拆分的子项（先讨论 3.1 的契约，其余可单独改）
+- 结论：浏览器访问返回字符串、`Accept: */*` 触发 `ClassCastException`，两种情况同时成立；上一轮“必然 CCE”的表述不准确，已更正。
 
-- **3A**：类级 `@ResponseNotWrap` / `@ResponseWrap` 失效（纯 SDK 内修复，无外部影响）。
-- **3B**：`String` / `byte[]` / `Resource` 响应被包装导致强转失败（可改 advisor 判定或给两个 Controller 方法补 `@ResponseNotWrap`，需确认是否要顺带修这两个接口）。
-- **3C**：`/error`、`ResponseEntity` 4xx/5xx 被强制改成 200 并包成 `code=0 success`（建议无论契约如何都修：错误响应至少不包装成成功信封）。
-- **3D**：`ErrorConverter` 不泄露未预期异常消息、保留 `StandardException.code`（会改变客户端拿到的 `message` / `code`，需确认前端与 Feign 调用方是否依赖当前文案）。
-- **3E**：是否保留“强制 HTTP 200”。若保留，3D 只改响应体；若改标准 HTTP 状态，需单独立项评估前端与 13 个 Feign 服务。
+**线上调用验证（2026-12-25，curl 实测）：**
 
-**待确认：** 逐项给结论（3A/3B/3C 可先做；3D 需确认；3E 建议暂不动）。
+- `GET https://proxy.bytehonor.com/wechat/login`（`WechatController.loginCallback`）：
+  - `Accept: text/html` → HTTP 200，`Content-Type: text/html;charset=UTF-8`，body：`redirect:https://www.bytehonor.cn`
+  - `Accept: */*` → HTTP 200，`Content-Type: application/json`，body：`{"code":400,"data":null,"message":"class com.bytehonor.sdk.concept.applet.response.JsonResponse cannot be cast to class java.lang.String ( ... LaunchedClassLoader @279f2327 ...)"}`（异常原文、类加载器信息泄露给调用方）
+  - `Accept: application/json` → 同上
+  - `Accept: text/plain` → HTTP 406，响应头 `Accept: application/json, application/*+json`
+- `POST https://api.bytehonor.com/cbs/aliyun/oss/callback?token=***`（`common-basic-server/AliyunOssController.actionCallback`，未带 OSS 签名头，因此走异常分支，未到达 `return tip` 的 String 成功路径）：
+  - `Accept: */*` → HTTP 200，`{"code":400,"data":null,"message":"done"}`（源码 `throw new CommonBasicServerException(0, "done")`，业务 code=0 被丢弃、统一成 400，正好印证 3D 的问题）
+  - `Accept: text/html` → HTTP 500 Whitelabel HTML 页（异常处理器返回 `JsonResponse` 但 `Accept: text/html` 无法匹配 Jackson 写出，兜底落到 `/error`，见 3F）
+  - 该接口成功分支返回 `String`，若 OSS 回调的 Accept 为 `*/*`，按 `WechatController` 同样路径会触发 String 强转失败，因此 3B 对该接口同样适用。
+- 命中点（`@RestController` 返回 `String` 且未标注 `@ResponseNotWrap`）：`access-proxy-server/.../WechatController.java:18`、`common-basic-server/.../AliyunOssController.java:46`。
+- 附带观察（与 SDK 无关）：`WechatController.loginCallback` 在 `@RestController` 中返回 `"redirect:..."` 只会输出纯文本，不会产生 HTTP 重定向。
+- **待确认（3B）**：修哪一层？
+  - A（SDK 层）：`ResponseStandardAdvisor` / `ResponseBeautifyAdvisor` 跳过非 JSON 能力的转换器（或跳过 `String` / `byte[]` / `Resource` 返回类型），不再包装。
+  - B（业务层）：只给上述两个方法补 `@ResponseNotWrap`，不改 SDK。
+  - C：A + B。
+  - 不做 A 的话，任何新增返回 `String` 的 `@RestController` 在 `Accept: */*` 下都会复现，并把 `ClassCastException` 原文返回客户端。
+
+### 3.3 仍待讨论
+
+- **3C**：`/error`、`ResponseEntity` 4xx/5xx 被 `ResponseStandardAdvisor` 强制改成 200 并包成 `code=0, message=success, data=错误详情`。建议无论信封契约如何都修：错误响应至少不包装成成功；需确认影响面。
+- **3D**：`ErrorConverter` 对未预期异常透传 `ex.getMessage()`、丢弃 `StandardException.code`；`GlobalExceptionAdvisor` 对所有 4xx 打 error 堆栈。若 3E 搁置，只改响应体 `message`/`code` 与日志级别，不改 HTTP 状态；需要确认前端与 Feign 调用方是否依赖当前 `message`/`code`。
+- **3E（搁置）**：强制 HTTP 200。相关证据：`cloud-gateway-server/.../GatewayControllerAdvisor.java` 使用 `@ResponseStatus(HttpStatus.OK)`；前端 `web/hertz-web-app/src/util/request.js` 只在 2xx 分支读取 `body.code`（`code !== 0` reject message，`code === 1001` 触发过期）；13 个 server 使用 OpenFeign，`JsonResponse<` 172 处、`JsonResponse.safeGet` 20 处、无自定义 `ErrorDecoder`。
+- **3F（新发现，随 3D 一起讨论）**：异常处理器只输出 `JsonResponse`，当请求 `Accept: text/html` 时内容协商失败，最终返回 HTTP 500 Whitelabel HTML 页（线上 `actionCallback` 已复现）。需要决定：给 `GlobalExceptionAdvisor` 指定 `produces = application/json` 强制响应类型，或接受该行为（浏览器直接访问错误接口时表现为 500 页面）。
+
+### 3.4 修改建议（基于实测，待确认后分三批实施）
+
+> 状态：已按以下方案实施并验证（`./gradlew test --offline` 70 个用例全部通过）。
+> 改动文件：`AdvisorSupport`（新增）、`ResponseStandardAdvisor`、`ResponseBeautifyAdvisor`、`ErrorConverter`、`GlobalExceptionAdvisor`、`ResponseNotWrap`、`ResponseWrap`，以及对应单元测试；未改任何 server 项目代码。
+> 实施差异：3A 改为 `@Target(ElementType.METHOD)` 并补充 Javadoc 说明。
+
+原则：维持“业务响应 HTTP 200 + JsonResponse 信封”的既有契约（3E 搁置），不改前端与 Feign；只修 SDK 对非 JSON 响应、既有错误响应、异常信息的错误处理。
+
+1. **3B（String / 原始响应）— 方案 A，只改 SDK**
+   - `ResponseStandardAdvisor` / `ResponseBeautifyAdvisor` 的 `supports` 增加转换器能力判断：仅当 `converterType` 是能写任意对象的转换器（Spring 7 中 `SmartHttpMessageConverter` 或 `GenericHttpMessageConverter` 的实现，如 Jackson）才包装；`StringHttpMessageConverter` 等只继承 `AbstractHttpMessageConverter` 的转换器直接 `supports=false`，`beforeBodyWrite` 不再执行。
+   - 不改 `WechatController` / `AliyunOssController`，两个方法在任意 `Accept` 下都直接返回原始 `String`（`text/html` 与 `*/*` 行为一致，`text/plain` 不再 406）。
+   - 可选：再给这两个方法补 `@ResponseNotWrap` 明确意图（非必需）。
+2. **3C（`/error`、`ResponseEntity` 错误被改成功）**
+   - 两个 Advisor 的 `beforeBodyWrite` 开头加守卫：当前响应状态码 `>= 400` 时直接 `return body`，不包装、不改状态码；其余逻辑保持不变（`GlobalExceptionAdvisor` 的 HTTP 200 信封不受影响，3E 仍搁置）。
+   - 实测当前：`ResponseEntity.status(404).body(map)` 会变成 HTTP 200 + `{"code":0,"message":"success","data":{"status":404,...}}`；加守卫后应保持原 404 与原始 body。
+   - 影响：未映射路径、容器级错误不再是 HTTP 200 成功信封，而是真实 404/500 + Boot 默认错误体。18 个 server 中未发现 `ResponseEntity` 与 `@ResponseStatus` 用法（除 gateway 自己的 advisor），影响仅在框架默认错误响应。
+3. **3D + 3F（异常映射、消息泄露、`Accept: text/html`）**
+   - `ErrorConverter` 分类：
+     - `StandardException`：保留业务 `code` 与业务 `message`；`code <= 0` 时归一为 `400`（防止线上 `CommonBasicServerException(0, "done")` 被当成成功）。
+     - `IllegalArgumentException` / `SpringServerException`：`400` + 原校验消息。
+     - Spring MVC `ErrorResponse` / `HttpMessageNotReadableException` / `TypeMismatchException` / `ServletRequestBindingException`：对应状态码（400/404/405/415…）+ 状态短语，不透传底层异常细节。
+     - 其他未预期异常：`101 FRAMEWORK_ERROR` + `"SYSTEM_ERROR"`（复用现有 `ErrorConverter.error()` 约定，不透传 `ex.getMessage()`）。
+   - `GlobalExceptionAdvisor`：返回 `ResponseEntity`，显式 `.contentType(MediaType.APPLICATION_JSON)`，HTTP 状态保持 200；4xx/业务异常按 `warn` 只记消息不打印堆栈，未预期异常按 `error` 打堆栈。
+   - 实测验证：`ResponseEntity.ok().contentType(APPLICATION_JSON).body(...)` 在 `Accept: text/html` / `*/*` / `application/json` 下均返回 200 + `application/json` 信封，`text/html` 不再出现 500 Whitelabel。
+   - 影响：前端 `request.js` 只判断 `code !== 0` 与 `code === 1001`，未发现按 `code === 400` 判断的逻辑；Feign `JsonResponse.safeGet` 对任意非 0 均抛错，行为兼容。未预期异常消息变为 `SYSTEM_ERROR`，不再泄露内部信息。
+   - 业务侧遗留（本次 SDK 不改，建议另开）：`common-basic-server` 的 `AliyunOssController.actionCallback` 失败时 `code` 初始为 0 且 `tip="done"` 语义混乱，`CallbackHandler.process` 直接 `Integer.parseInt(request.getHeader("content-length"))` 也可能 NPE/NFE，属“年久失修”的 Controller 代码。
+4. **3A（可选）**：`@ResponseNotWrap` / `@ResponseWrap` 的 `@Target` 从 `{TYPE, METHOD}` 改为 `METHOD`（或 Javadoc 注明仅方法级生效），不改行为。
+
+建议按 `3B → 3C → 3D+3F` 分三批提交，每批只动 2~3 个 SDK 文件 + 对应单元测试。
 
 ---
 
