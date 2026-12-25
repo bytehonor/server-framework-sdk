@@ -28,7 +28,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bytehonor.sdk.concept.applet.response.JsonResponse;
 import com.bytehonor.sdk.framework.server.annotation.ResponseNotWrap;
-import com.bytehonor.sdk.framework.server.annotation.ResponseWrap;
 import com.bytehonor.sdk.framework.server.web.constant.StandardCode;
 
 public class ResponseStandardAdvisorTest {
@@ -53,17 +52,6 @@ public class ResponseStandardAdvisorTest {
         @ResponseNotWrap
         public String raw() {
             return "x";
-        }
-    }
-
-    public static class BeautifyController {
-        @ResponseWrap
-        public Payload payload() {
-            return new Payload();
-        }
-
-        public Payload plain() {
-            return new Payload();
         }
     }
 
@@ -117,18 +105,6 @@ public class ResponseStandardAdvisorTest {
         ResponseStandardAdvisor advisor = new ResponseStandardAdvisor();
 
         assertFalse(advisor.supports(returnType(DemoController.class, "raw"), JacksonJsonHttpMessageConverter.class));
-    }
-
-    @Test
-    public void beautifyAdvisorShouldRequireResponseWrapAndJsonConverter() throws Exception {
-        ResponseBeautifyAdvisor advisor = new ResponseBeautifyAdvisor();
-
-        assertTrue(advisor.supports(returnType(BeautifyController.class, "payload"),
-                JacksonJsonHttpMessageConverter.class));
-        assertFalse(advisor.supports(returnType(BeautifyController.class, "payload"),
-                StringHttpMessageConverter.class));
-        assertFalse(advisor.supports(returnType(BeautifyController.class, "plain"),
-                JacksonJsonHttpMessageConverter.class));
     }
 
     @Test

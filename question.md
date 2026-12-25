@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 1 | HTTP `limit=-1` 触发全量查询（jdbc 侧存在有意设计的“不分页”能力） | 只收口 HTTP 边界，先确认是否有人依赖 | **已解决**：只改 `RequestPager`，非正数回退默认值，上限 1000 |
 | 2 | `ServerContext.env` 未赋值导致 `SpringServer.property()` 必 NPE | 只补一行赋值，其余加固拆开 | **已解决**：`init` 补 `self().env = env;` |
-| 3 | 响应包装与异常映射（类级注解、String 返回、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 已解决：3A、3B、3C、3D、3F 按 3.4 实施；3E 搁置 |
+| 3 | 响应包装与异常映射（类级注解、String 返回、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 已解决：3A、3B、3C、3D、3F 按 3.4 实施；3E 搁置；ServerBeautify 线已按 3.5 清理 |
 | 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | 待讨论 |
 | 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 待讨论 |
 | 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | 待讨论 |
@@ -147,6 +147,21 @@
 4. **3A（可选）**：`@ResponseNotWrap` / `@ResponseWrap` 的 `@Target` 从 `{TYPE, METHOD}` 改为 `METHOD`（或 Javadoc 注明仅方法级生效），不改行为。
 
 建议按 `3B → 3C → 3D+3F` 分三批提交，每批只动 2~3 个 SDK 文件 + 对应单元测试。
+
+### 3.5 ServerBeautify 线清理（已实施）
+
+确认结果：
+
+- `@ServerBeautify` 全仓库 **0 处**使用；`SpringBeautifyAutoConfiguration` / `ServerBeautifyImportSelector` 只被 `ServerBeautify` 注解引用。
+- `ResponseBeautifyAdvisor` 只被 `SpringBeautifyAutoConfiguration` 引用。
+- `@ResponseWrap` 只被 `spring-demo/spring-server-demo/.../UserProfileController.java` 的 4 个方法引用；而该应用启动类标注的是 `@ServerStandard`，`@ResponseWrap` 实际不生效（删除前后行为一致）。
+- 新网关 `cloud-gateway-server` 基于 WebFlux（`spring-boot-starter-webflux` + `spring-cloud-starter-gateway-server-webflux`），`build.gradle` 不依赖 `server-framework-sdk`，仅 `@SpringBootApplication`，未使用该模式。
+
+清理内容：
+
+- 删除 SDK 文件：`annotation/ServerBeautify.java`、`annotation/ResponseWrap.java`、`web/selector/ServerBeautifyImportSelector.java`、`web/selector/SpringBeautifyAutoConfiguration.java`、`web/advisor/ResponseBeautifyAdvisor.java`。
+- 清理 `server/spring-demo/spring-server-demo/.../UserProfileController.java` 中的 `@ResponseWrap` import 与 4 处注解（无行为变化）。
+- 清理 `ResponseStandardAdvisorTest` 中与 Beautify 相关的测试与内部类。
 
 ---
 
