@@ -23,8 +23,6 @@ public class ApplicationReadyHandler {
     public static void handle(ConfigurableApplicationContext context) {
         Tools.requireNonNull(context, "context");
 
-        LOG.info("context, id:{}", context.getId());
-
         SpringServer.init(context);
         
         LOG.info("server, id:{}, ip:{}", SpringServer.id(), SpringServer.ip());
