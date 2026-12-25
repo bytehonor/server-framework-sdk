@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.ThreadPoolBuilder;
 import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlan;
@@ -35,7 +36,6 @@ import com.bytehonor.sdk.framework.server.scheduler.plan.util.CronPlanDelayUtils
 public final class CronPlanScheduler {
 
     private static final Logger LOG = LoggerFactory.getLogger(CronPlanScheduler.class);
-    private static final long MINUTES = 1L;
 
     private final AtomicBoolean started;
     private final ScheduledExecutorService tick;
@@ -78,7 +78,8 @@ public final class CronPlanScheduler {
 
         long delayMillis = CronPlanDelayUtils.delayMillis(secondAt);
         LOG.info("locker:{}, delayMillis:{}, secondAt:{}", locker.getName(), delayMillis, secondAt);
-        tick.scheduleAtFixedRate(CronPlanDispatcher.of(locker), delayMillis, MINUTES, TimeUnit.MINUTES);
+        tick.scheduleAtFixedRate(CronPlanDispatcher.of(locker), delayMillis, TimeConstants.MINUTE,
+                TimeUnit.MILLISECONDS);
     }
 
     public static List<CronPlanStatus> plans() {
