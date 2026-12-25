@@ -36,8 +36,22 @@ public final class CronPlanScheduler {
 
     private static final Logger LOG = LoggerFactory.getLogger(CronPlanScheduler.class);
     private static final long MINUTES = 1L;
-    private static final AtomicBoolean STARTED = new AtomicBoolean(false);
-    private static final ScheduledExecutorService TICK = ThreadPoolBuilder.scheduleSingle("cron-plan-tick");
+
+    private final AtomicBoolean started;
+    private final ScheduledExecutorService tick;
+
+    private CronPlanScheduler() {
+        this.started = new AtomicBoolean(false);
+        this.tick = ThreadPoolBuilder.scheduleSingle("cron-plan-tick");
+    }
+
+    private static class LazyHolder {
+        private static CronPlanScheduler SINGLE = new CronPlanScheduler();
+    }
+
+    private static CronPlanScheduler self() {
+        return LazyHolder.SINGLE;
+    }
 
     public static void start() {
         start(0);
@@ -53,14 +67,18 @@ public final class CronPlanScheduler {
 
     public static void start(int secondAt, CronPlanLocker locker) {
         Tools.requireNonNull(locker, "locker");
-        if (STARTED.compareAndSet(false, true) == false) {
+        self().doStart(secondAt, locker);
+    }
+
+    private void doStart(int secondAt, CronPlanLocker locker) {
+        if (started.compareAndSet(false, true) == false) {
             LOG.warn("CronPlanScheduler already started, ignore duplicate start");
             return;
         }
 
         long delayMillis = CronPlanDelayUtils.delayMillis(secondAt);
         LOG.info("locker:{}, delayMillis:{}, secondAt:{}", locker.getName(), delayMillis, secondAt);
-        TICK.scheduleAtFixedRate(CronPlanDispatcher.of(locker), delayMillis, MINUTES, TimeUnit.MINUTES);
+        tick.scheduleAtFixedRate(CronPlanDispatcher.of(locker), delayMillis, MINUTES, TimeUnit.MINUTES);
     }
 
     public static List<CronPlanStatus> plans() {

@@ -31,17 +31,19 @@ public final class ClusterGroupScheduler {
 
     private static final long DELAYS = TimeConstants.SECOND * 5;
     private static final long INTERVALS = TimeConstants.MINUTE;
-    private static final AtomicBoolean STARTED = new AtomicBoolean(false);
-    private static final ScheduledExecutorService TICK = ThreadPoolBuilder.scheduleSingle("cluster-group-tick");
 
     private final ClusterGroupManager manager;
     private final long delays;
     private final long intervals;
+    private final AtomicBoolean started;
+    private final ScheduledExecutorService tick;
 
     private ClusterGroupScheduler() {
         this.manager = new ClusterGroupManager(INTERVALS * 2);
         this.delays = DELAYS;
         this.intervals = INTERVALS;
+        this.started = new AtomicBoolean(false);
+        this.tick = ThreadPoolBuilder.scheduleSingle("cluster-group-tick");
     }
 
     private static class LazyHolder {
@@ -53,7 +55,11 @@ public final class ClusterGroupScheduler {
     }
 
     private void doStart() {
-        TICK.scheduleAtFixedRate(new SafeTask() {
+        if (started.compareAndSet(false, true) == false) {
+            LOG.warn("ClusterGroupScheduler already started, ignore duplicate start");
+            return;
+        }
+        tick.scheduleAtFixedRate(new SafeTask() {
 
             @Override
             public void handle() {
@@ -89,10 +95,6 @@ public final class ClusterGroupScheduler {
         }
 
         public void start() {
-            if (STARTED.compareAndSet(false, true) == false) {
-                LOG.warn("ClusterGroupScheduler already started, ignore duplicate start");
-                return;
-            }
             self().doStart();
         }
     }

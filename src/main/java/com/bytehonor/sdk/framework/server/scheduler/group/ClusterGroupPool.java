@@ -8,8 +8,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * ClusterGroup 类型专属执行池。
  * <p>
- * 固定 2 条 daemon 线程，承载持有 group 内的全部 {@link com.bytehonor.sdk.framework.server.scheduler.work.Work}
- * 执行（组内 work 自带间隔，固定速率调度），类型内共享、与其他类型隔离；不含租约 tick 线程。
+ * 固定 2 条 daemon 线程，承载持有 group 内的全部
+ * {@link com.bytehonor.sdk.framework.server.scheduler.work.Work} 执行（组内 work
+ * 自带间隔，固定速率调度），类型内共享、与其他类型隔离；不含租约 tick 线程。
  * </p>
  *
  * @author lijianqiang
@@ -19,9 +20,18 @@ public final class ClusterGroupPool {
     private static final int THREADS = 2;
     private static final String NAME = "cluster-group-task";
 
-    private static final ScheduledExecutorService EXECUTOR = create();
+    private final ScheduledExecutorService executor;
 
     private ClusterGroupPool() {
+        this.executor = create();
+    }
+
+    private static class LazyHolder {
+        private static ClusterGroupPool SINGLE = new ClusterGroupPool();
+    }
+
+    private static ClusterGroupPool self() {
+        return LazyHolder.SINGLE;
     }
 
     /**
@@ -30,7 +40,7 @@ public final class ClusterGroupPool {
      * @return 调度线程池
      */
     public static ScheduledExecutorService executor() {
-        return EXECUTOR;
+        return self().executor;
     }
 
     private static ScheduledExecutorService create() {
