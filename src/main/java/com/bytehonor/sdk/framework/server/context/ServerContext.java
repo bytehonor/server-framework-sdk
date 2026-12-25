@@ -33,7 +33,7 @@ public final class ServerContext {
     }
 
     private static class LazyHolder {
-        private static ServerContext SINGLE = new ServerContext();
+        private static final ServerContext SINGLE = new ServerContext();
     }
 
     /**

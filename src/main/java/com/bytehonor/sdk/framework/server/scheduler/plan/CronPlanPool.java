@@ -31,7 +31,7 @@ public class CronPlanPool {
     }
 
     private static class LazyHolder {
-        private static CronPlanPool SINGLE = new CronPlanPool();
+        private static final CronPlanPool SINGLE = new CronPlanPool();
     }
 
     private static CronPlanPool self() {

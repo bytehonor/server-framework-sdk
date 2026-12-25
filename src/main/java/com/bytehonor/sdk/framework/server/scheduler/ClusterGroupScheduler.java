@@ -47,7 +47,7 @@ public final class ClusterGroupScheduler {
     }
 
     private static class LazyHolder {
-        private static ClusterGroupScheduler SINGLE = new ClusterGroupScheduler();
+        private static final ClusterGroupScheduler SINGLE = new ClusterGroupScheduler();
     }
 
     private static ClusterGroupScheduler self() {

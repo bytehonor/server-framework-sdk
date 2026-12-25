@@ -37,7 +37,7 @@ public final class NodeWorkScheduler {
     }
 
     private static class LazyHolder {
-        private static NodeWorkScheduler SINGLE = new NodeWorkScheduler();
+        private static final NodeWorkScheduler SINGLE = new NodeWorkScheduler();
     }
 
     private static NodeWorkScheduler self() {

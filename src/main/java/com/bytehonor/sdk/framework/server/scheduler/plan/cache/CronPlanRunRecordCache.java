@@ -22,7 +22,7 @@ public final class CronPlanRunRecordCache {
     }
 
     private static class LazyHolder {
-        private static CronPlanRunRecordCache SINGLE = new CronPlanRunRecordCache();
+        private static final CronPlanRunRecordCache SINGLE = new CronPlanRunRecordCache();
     }
 
     private static CronPlanRunRecordCache self() {

@@ -46,7 +46,7 @@ public final class CronPlanScheduler {
     }
 
     private static class LazyHolder {
-        private static CronPlanScheduler SINGLE = new CronPlanScheduler();
+        private static final CronPlanScheduler SINGLE = new CronPlanScheduler();
     }
 
     private static CronPlanScheduler self() {

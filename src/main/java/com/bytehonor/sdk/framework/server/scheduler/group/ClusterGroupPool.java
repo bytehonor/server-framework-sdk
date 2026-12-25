@@ -27,7 +27,7 @@ public final class ClusterGroupPool {
     }
 
     private static class LazyHolder {
-        private static ClusterGroupPool SINGLE = new ClusterGroupPool();
+        private static final ClusterGroupPool SINGLE = new ClusterGroupPool();
     }
 
     private static ClusterGroupPool self() {

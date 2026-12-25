@@ -15,7 +15,7 @@ public class ApplicationContextHolder {
     }
 
     private static class LazyHolder {
-        private static ApplicationContextHolder SINGLE = new ApplicationContextHolder();
+        private static final ApplicationContextHolder SINGLE = new ApplicationContextHolder();
     }
 
     private static ApplicationContextHolder me() {
