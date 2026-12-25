@@ -20,12 +20,14 @@ public class CronPlanPool {
 
     private static final Logger LOG = LoggerFactory.getLogger(CronPlanPool.class);
 
-    private static final String NAMED = "spring-plan-thread-";
+    private static final int THREADS = 2;
+
+    private static final String NAMED = "cron-plan-task";
 
     private final ExecutorService executor;
 
     private CronPlanPool() {
-        this.executor = ThreadPoolBuilder.half(NAMED);
+        this.executor = ThreadPoolBuilder.build(THREADS, NAMED);
     }
 
     private static class LazyHolder {
@@ -61,10 +63,6 @@ public class CronPlanPool {
     public static void add(SafeTask task) {
         Tools.requireNonNull(task, "task");
 
-        self().execute(task);
-    }
-
-    private void execute(SafeTask task) {
-        executor.execute(task);
+        self().executor.execute(task);
     }
 }

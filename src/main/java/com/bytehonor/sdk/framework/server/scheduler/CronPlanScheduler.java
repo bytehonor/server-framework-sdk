@@ -2,29 +2,30 @@ package com.bytehonor.sdk.framework.server.scheduler;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.core.Tools;
-import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
+import com.bytehonor.sdk.framework.lang.thread.ThreadPoolBuilder;
 import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlan;
-import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanRegistry;
-import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanPool;
-import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanStatus;
 import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanDispatcher;
+import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanPool;
+import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanRegistry;
+import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanStatus;
 import com.bytehonor.sdk.framework.server.scheduler.plan.cache.CronPlanPauseCache;
-import com.bytehonor.sdk.framework.server.scheduler.plan.lock.LocalCronPlanLocker;
 import com.bytehonor.sdk.framework.server.scheduler.plan.lock.CronPlanLocker;
+import com.bytehonor.sdk.framework.server.scheduler.plan.lock.LocalCronPlanLocker;
 import com.bytehonor.sdk.framework.server.scheduler.plan.util.CronPlanDelayUtils;
 
 /**
  * <pre>
- * 分布式plan
+ * CronPlan 调度器：集群内每分钟只由一个节点执行的计划任务
  * 
- * 每分钟循环任务 启动类
+ * 1 条专属定时 tick 线程（cron-plan-tick）负责派发，业务任务由 CronPlanPool（2 条线程）执行
  * 
  * </pre>
  * 
@@ -34,7 +35,9 @@ import com.bytehonor.sdk.framework.server.scheduler.plan.util.CronPlanDelayUtils
 public final class CronPlanScheduler {
 
     private static final Logger LOG = LoggerFactory.getLogger(CronPlanScheduler.class);
+    private static final long MINUTES = 1L;
     private static final AtomicBoolean STARTED = new AtomicBoolean(false);
+    private static final ScheduledExecutorService TICK = ThreadPoolBuilder.scheduleSingle("cron-plan-tick");
 
     public static void start() {
         start(0);
@@ -57,7 +60,7 @@ public final class CronPlanScheduler {
 
         long delayMillis = CronPlanDelayUtils.delayMillis(secondAt);
         LOG.info("locker:{}, delayMillis:{}, secondAt:{}", locker.getName(), delayMillis, secondAt);
-        ScheduleTaskPoolExecutor.schedule(CronPlanDispatcher.of(locker), delayMillis, TimeConstants.MINUTE);
+        TICK.scheduleAtFixedRate(CronPlanDispatcher.of(locker), delayMillis, MINUTES, TimeUnit.MINUTES);
     }
 
     public static List<CronPlanStatus> plans() {

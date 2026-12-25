@@ -1,16 +1,18 @@
 package com.bytehonor.sdk.framework.server.scheduler.work;
 
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.core.StringKit;
+import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
-import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
 
 /**
- * 可被调度线程池循环执行的任务基类。
+ * 可被调度线程池循环执行的任务基类，由 NodeWork 与 ClusterGroup 共用。
  * 
  * @author lijianqiang
  */
@@ -30,16 +32,19 @@ public abstract class Work extends SafeTask {
     /**
      * 根据 {@link #intervals()} 的返回值注册调度任务。
      *
+     * @param executor 任务所属类型的专属调度池
      * @return 调度句柄，可用于取消周期任务
      */
-    public final ScheduledFuture<?> schedule() {
+    public final ScheduledFuture<?> schedule(ScheduledExecutorService executor) {
+        Tools.requireNonNull(executor, "executor");
+
         long intervals = intervals();
         LOG.info("start {}, intervals:{}", thisName(), intervals);
 
         if (intervals < 1L) {
-            return ScheduleTaskPoolExecutor.schedule(this, 100L);
+            return executor.schedule(this, 100L, TimeUnit.MILLISECONDS);
         }
-        return ScheduleTaskPoolExecutor.schedule(this, 100L, intervals);
+        return executor.scheduleAtFixedRate(this, 100L, intervals, TimeUnit.MILLISECONDS);
     }
 
     private String thisName() {

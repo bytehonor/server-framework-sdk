@@ -14,7 +14,7 @@ public abstract class ClusterGroup {
     private final WorkSet workSet;
 
     public ClusterGroup() {
-        this.workSet = new WorkSet();
+        this.workSet = new WorkSet(ClusterGroupPool.executor());
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.bytehonor.sdk.framework.server.scheduler;
 
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
@@ -8,13 +9,16 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
-import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
+import com.bytehonor.sdk.framework.server.scheduler.work.NodeWorkPool;
 import com.bytehonor.sdk.framework.server.scheduler.work.Work;
 import com.bytehonor.sdk.framework.server.scheduler.work.WorkSet;
 
 /**
  * <pre>
- * 单点work
+ * NodeWork 调度器：单机任务，每个节点各自执行
+ * 
+ * 无独立 tick，Work 通过自身 intervals() 在 NodeWorkPool（2 条线程）上固定速率执行
+ * 
  * </pre>
  * 
  * @author lijianqiang
@@ -29,7 +33,7 @@ public final class NodeWorkScheduler {
     private final WorkSet workSet;
 
     private NodeWorkScheduler() {
-        this.workSet = new WorkSet();
+        this.workSet = new WorkSet(NodeWorkPool.executor());
     }
 
     private static class LazyHolder {
@@ -41,14 +45,14 @@ public final class NodeWorkScheduler {
     }
 
     private void doStart() {
-        ScheduleTaskPoolExecutor.schedule(new SafeTask() {
+        NodeWorkPool.executor().schedule(new SafeTask() {
 
             @Override
             public void handle() {
                 doHandle();
             }
 
-        }, DELAYS);
+        }, DELAYS, TimeUnit.MILLISECONDS);
     }
 
     private void doHandle() {

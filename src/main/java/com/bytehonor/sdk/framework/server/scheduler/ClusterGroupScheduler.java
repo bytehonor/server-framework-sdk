@@ -1,5 +1,7 @@
 package com.bytehonor.sdk.framework.server.scheduler;
 
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
@@ -8,14 +10,17 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
-import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
+import com.bytehonor.sdk.framework.lang.thread.ThreadPoolBuilder;
 import com.bytehonor.sdk.framework.server.scheduler.group.ClusterGroup;
 import com.bytehonor.sdk.framework.server.scheduler.group.ClusterGroupManager;
 import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
 
 /**
  * <pre>
- * 集群group
+ * ClusterGroup 调度器：节点竞争持有 group，持有期间执行组内 work
+ * 
+ * 1 条专属定时 tick 线程（cluster-group-tick）负责租约竞争/续约/失锁释放，
+ * 组内 work 由 ClusterGroupPool（2 条线程）执行
  * </pre>
  * 
  * @author lijianqiang
@@ -27,6 +32,7 @@ public final class ClusterGroupScheduler {
     private static final long DELAYS = TimeConstants.SECOND * 5;
     private static final long INTERVALS = TimeConstants.MINUTE;
     private static final AtomicBoolean STARTED = new AtomicBoolean(false);
+    private static final ScheduledExecutorService TICK = ThreadPoolBuilder.scheduleSingle("cluster-group-tick");
 
     private final ClusterGroupManager manager;
     private final long delays;
@@ -47,14 +53,14 @@ public final class ClusterGroupScheduler {
     }
 
     private void doStart() {
-        ScheduleTaskPoolExecutor.schedule(new SafeTask() {
+        TICK.scheduleAtFixedRate(new SafeTask() {
 
             @Override
             public void handle() {
                 doHandle();
             }
 
-        }, delays, intervals);
+        }, delays, intervals, TimeUnit.MILLISECONDS);
     }
 
     private void doHandle() {

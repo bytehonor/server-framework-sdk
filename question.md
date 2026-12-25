@@ -12,10 +12,10 @@
 | 2 | `ServerContext.env` 未赋值导致 `SpringServer.property()` 必 NPE | 只补一行赋值，其余加固拆开 | **已解决**：`init` 补 `self().env = env;` |
 | 3 | 响应包装与异常映射（类级注解、String 返回、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 已解决：3A、3B、3C、3D、3F 按 3.4 实施；3E 搁置；ServerBeautify 线已按 3.5 清理 |
 | 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | 待讨论 |
-| 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 讨论中：5.1 已实施；5.6 确认不改；5.2 讨论中；5.3/5.4 P2，5.5/5.7 P3 待讨论 |
+| 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 讨论中：5.1 已实施；5.6 确认不改；5.2 三类三池已实施（SDK 工作区）；5.3/5.4 P2，5.5/5.7 P3 待讨论 |
 | 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | 待讨论 |
 | 7 | 打包与测试：库内 `application.properties`、依赖边界、Feign 死配置、长睡眠测试 | 低风险，可先做测试 Tag | 部分解决：测试 Tag 已做 |
-| 8 | scheduler 重构（阶段一）：三类任务标准化命名 + 三类三池 | plan / 单机 work / 集群 group 分包改名，后续各类型独立线程池 | 阶段一命名定稿并完成 SDK 改名（73 测试通过）；待同步 15 个 server 仓库（需先发 SDK 2.7.0） |
+| 8 | scheduler 重构（阶段一）：三类任务标准化命名 + 三类三池 | plan / 单机 work / 集群 group 分包改名，后续各类型独立线程池 | 阶段一命名完成并同步 16 个 server（SDK 2.7.0）；阶段二三类三池已实施（SDK 工作区，待发版后同步 server 版本号） |
 
 ---
 
@@ -281,6 +281,18 @@
   1. 生产机器 CPU 核数（用于评估现状风险）；是否实际观察到过 plan 漏跑（指定分钟未执行）？
   2. 选 A / B / C？（推荐 A，一次把三类任务隔离干净，改动集中在 4 个 SDK 类 + 测试）
   3. 方案 A 中“每 work 1 线程（由私有池大小 = work 数实现）”是否可接受？还是希望所有 work 共用一个固定大小的池（如 4 线程，慢 work 仍可能互相延迟）？
+
+  **F. 已实施（2026-12-25，SDK 工作区，待发版）**
+
+  用户确认线程配置：**CronPlan `1+2`、NodeWork `0+2`、ClusterGroup `1+2`**（tick 线程 + 业务执行线程）。
+
+  - a `CronPlan`：`CronPlanScheduler` tick 改用独立单线程定时器 `cron-plan-tick`；`CronPlanPool` 由 `ThreadPoolBuilder.half`（2 核=1 线程）改为固定 2 线程 `cron-plan-task-1/2`。
+  - b `NodeWork`：新增 `NodeWorkPool`（2 条定时线程 `node-work-task-1/2`，无独立 tick）；`Work.schedule(ScheduledExecutorService)` 由 `WorkSet` 传入所属类型池，不再调用公共 `ScheduleTaskPoolExecutor`；`NodeWorkScheduler` 启动延迟 2s 的一次性触发也改在 `NodeWorkPool` 上执行。
+  - c `ClusterGroup`：新增 `ClusterGroupPool`（2 条定时线程 `cluster-group-task-1/2`，`setRemoveOnCancelPolicy(true)`，失锁取消的周期任务及时清理）；`ClusterGroupScheduler` tick 改用独立单线程定时器 `cluster-group-tick`；`ClusterGroup` 的 `WorkSet` 绑定 `ClusterGroupPool`。
+  - `ScheduleTaskPoolExecutor` 不再被 scheduler 包使用（仅剩 rabbit-event-sdk 等外部用途）。
+  - 测试：新增 `SchedulerPoolIsolationTest`（4 个用例），校验三个业务池线程名前缀、daemon、2 并发且互相独立；`./gradlew test --offline` **77 个用例全部通过**。
+  - 未改：work 执行节奏（仍 fixed-rate）、plan 匹配逻辑（`CronPlanDispatcher` 仍用执行时 `LocalDateTime.now()`）、5.3 的队列/防重入等。
+  - 待发布：需将 SDK 升版（`2.7.1` 或 `2.8.0`）并发布；随后 16 个 server 只需再升 `server-framework-sdk` 版本号，server 业务代码无需改动（服务器未直接调用 `Work.schedule()`/`WorkSet` 构造）。
 - **5.3（P2）`SpringPlanPoolExecutor` / `SpringPlanTask`**：无界队列；无同计划防重入（计划执行超过 1 分钟时下一分钟 tick 重叠，手动 `run` 与 tick 可并发）；单个 `plan.create()` 异常会中断同批后续计划；执行记录在提交时写入（失败也显示已执行）；无优雅关闭。
 - **5.4（P2）`SpringPlanFactory`**：以类简单名作 key，同名不同类静默覆盖（当前各服务未发现同名 plan，属防呆）；`required()` 用 `NPE(message=name)`，管理接口传未知名称时提示不明确（3D 改动后 NPE 会变成 101 SYSTEM_ERROR）。
 - **5.5（P3）本地锁竞态/默认本地锁**：`CachePlanLocker` 使用 `lang-framework-sdk` 的 `SpringLocker.lock()`（`getIfPresent` 后再 `put`，非原子），但 `SpringPlanTask` 是单线程每分钟调用一次，进程内并发实际不触发；仅 `health-monitor-server` 使用 `SpringPlanScheduler.start()` 默认本地锁（需确认是否单节点部署），其余 13 个服务均传 Redis 锁实现。
@@ -408,11 +420,11 @@
 - `RedisWorkLocker`（crypto-bridge、crypto-crawler）→ `RedisClusterGroupLocker`；
 - crypto-crawler 的 `RedisPlanLocker` / `RedisWorkLocker` 无引用，确认后可删除。
 
-### 8.5 阶段二（三类三池）命名预留
+### 8.5 阶段二（三类三池）— 已实施（2026-12-25，SDK 工作区）
 
-- 三个类型各自一个专属池（类型内共享、类型间隔离）：`CronPlanPool`（a）、`NodeWorkPool`（b）、`ClusterGroupPool`（c）。
-- 需注意：`CronPlanDispatcher` tick 与 plan 业务任务同属 a 类型、租约 tick 与 group work 同属 c 类型。若 tick 与业务任务在同一线程池争线程，5.2 的 tick 饥饿与 5.1 的续约延迟仍会发生。建议每个类型域内保留独立的定时线程（业务线程数受限），具体在阶段二设计确认。
-- 三个入口的 API 风格统一（如 `XxxScheduler.starter(...).add(...).start()`）留到阶段二；阶段一只改类名/包名与方法签名不变，以便 server 侧是纯机械替换。
+- 线程配置确认：`CronPlan` = 1 条 tick（`cron-plan-tick`）+ 2 条业务线程（`CronPlanPool`，`cron-plan-task-*`）；`NodeWork` = 0 条 tick + 2 条业务线程（`NodeWorkPool`，`node-work-task-*`）；`ClusterGroup` = 1 条 tick（`cluster-group-tick`）+ 2 条业务线程（`ClusterGroupPool`，`cluster-group-task-*`）。类型内共享、类型间隔离，全部 daemon 线程。
+- 三个入口的 API 风格统一仍留待后续；`ScheduleTaskPoolExecutor` 不再被 scheduler 包使用。
+- 详见 5.2 的 F 节实施记录。
 
 ### 8.6 待确认（阶段一已按最小改动处理，未确认项顺延）
 
