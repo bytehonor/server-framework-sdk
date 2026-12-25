@@ -8,7 +8,7 @@ import com.bytehonor.sdk.framework.lang.thread.SafeTask;
  * @author lijianqiang
  *
  */
-public interface SpringPlan {
+public interface CronPlan {
 
     public boolean accept(LocalDateTime ldt);
 

@@ -10,7 +10,7 @@ import com.bytehonor.sdk.framework.lang.util.TimeKit;
  * @author lijianqiang
  *
  */
-public class SpringPlanKeygen {
+public class CronPlanLockKeys {
 
     public static String make(String prefix, LocalDateTime ldt) {
         Tools.requireNonNull(prefix, "prefix");

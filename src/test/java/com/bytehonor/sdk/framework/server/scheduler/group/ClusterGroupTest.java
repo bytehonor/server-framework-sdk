@@ -1,4 +1,4 @@
-package com.bytehonor.sdk.framework.server.scheduler.work;
+package com.bytehonor.sdk.framework.server.scheduler.group;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -10,7 +10,8 @@ import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
-import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
+import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
+import com.bytehonor.sdk.framework.server.scheduler.work.Work;
 
 
 @Tag("slow")
@@ -20,7 +21,7 @@ public class ClusterGroupTest {
 
     @Test
     public void test() {
-        SpringWorkLocker locker = new SpringWorkLocker() {
+        ClusterGroupLocker locker = new ClusterGroupLocker() {
 
             private Map<String, String> map = new HashMap<String, String>();
 
@@ -41,7 +42,7 @@ public class ClusterGroupTest {
             }
         };
 
-        ServerWork work1 = new ServerWork() {
+        Work work1 = new Work() {
 
             @Override
             public long intervals() {
@@ -58,7 +59,7 @@ public class ClusterGroupTest {
             }
         };
         
-        ServerWork work2 = new ServerWork() {
+        Work work2 = new Work() {
 
             @Override
             public long intervals() {
@@ -87,7 +88,7 @@ public class ClusterGroupTest {
         group.add(work1);
         group.add(work2);
 
-        ClusterGroupFactory factory = new ClusterGroupFactory(TimeConstants.SECOND);
+        ClusterGroupManager factory = new ClusterGroupManager(TimeConstants.SECOND);
         factory.add(group);
         factory.init("testname", locker);
         

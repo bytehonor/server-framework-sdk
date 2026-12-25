@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.bytehonor.sdk.framework.lang.core.Tools;
 
-public class SpringPlanPauseCache {
+public class CronPlanPauseCache {
 
     private static final Set<String> CACHE = ConcurrentHashMap.newKeySet(1024);
 

@@ -8,20 +8,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
-import com.bytehonor.sdk.framework.server.scheduler.plan.util.SpringPlanUtils;
+import com.bytehonor.sdk.framework.server.scheduler.plan.util.CronPlanDelayUtils;
 
 @Tag("slow")
-public class SchedulerUtilsTest {
+public class CronPlanDelayUtilsTest {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SchedulerUtilsTest.class);
+    private static final Logger LOG = LoggerFactory.getLogger(CronPlanDelayUtilsTest.class);
 
     @Test
     public void test() {
         for (int i = 0; i < 60; i++) {
             LOG.info("secondNow:{}", LocalTime.now().getSecond());
-            long delayMillis = SpringPlanUtils.delayMillis(i);
+            long delayMillis = CronPlanDelayUtils.delayMillis(i);
             Sleep.millis(delayMillis);
-            LOG.info("i:{}, {}, {}", i, SpringPlanUtils.delaySeconds(i), delayMillis);
+            LOG.info("i:{}, {}, {}", i, CronPlanDelayUtils.delaySeconds(i), delayMillis);
         }
     }
 

@@ -1,4 +1,4 @@
-package com.bytehonor.sdk.framework.server.scheduler.work;
+package com.bytehonor.sdk.framework.server.scheduler.group;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,7 +9,7 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.core.CollectionKit;
 import com.bytehonor.sdk.framework.lang.core.StringKit;
 import com.bytehonor.sdk.framework.lang.core.Tools;
-import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
+import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
 
 /**
  * 集群模式，一个server独占一个group。
@@ -31,24 +31,24 @@ import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
  * @author lijianqiang
  *
  */
-public final class ClusterGroupFactory {
+public final class ClusterGroupManager {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ClusterGroupFactory.class);
+    private static final Logger LOG = LoggerFactory.getLogger(ClusterGroupManager.class);
 
     private final long locks;
     private final List<ClusterGroup> groups;
-    private SpringWorkLocker locker;
+    private ClusterGroupLocker locker;
     private String server;
     private String subject;
 
-    public ClusterGroupFactory(long locks) {
+    public ClusterGroupManager(long locks) {
         this.locks = locks;
         this.groups = new ArrayList<ClusterGroup>();
         this.subject = "";
         this.server = "";
     }
 
-    public void init(String server, SpringWorkLocker locker) {
+    public void init(String server, ClusterGroupLocker locker) {
         Tools.requireNonNull(server, "server");
         Tools.requireNonNull(locker, "locker");
 
@@ -56,7 +56,7 @@ public final class ClusterGroupFactory {
         this.locker = locker;
     }
 
-    public ClusterGroupFactory add(ClusterGroup group) {
+    public ClusterGroupManager add(ClusterGroup group) {
         Tools.requireNonNull(group, "group");
 
         LOG.info("add subject:{}", group.subject());

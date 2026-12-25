@@ -6,16 +6,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
-import com.bytehonor.sdk.framework.server.scheduler.work.ServerWork;
+import com.bytehonor.sdk.framework.server.scheduler.work.Work;
 
 @Tag("slow")
-public class ServerWorkSchedulerTest {
+public class NodeWorkSchedulerTest {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ServerWorkSchedulerTest.class);
+    private static final Logger LOG = LoggerFactory.getLogger(NodeWorkSchedulerTest.class);
     
     @Test
     public void test() {
-        ServerWork work = new ServerWork() {
+        Work work = new Work() {
 
             @Override
             public long intervals() {
@@ -29,7 +29,7 @@ public class ServerWorkSchedulerTest {
             
         };
         
-        ServerWorkScheduler.starter().add(work).start();
+        NodeWorkScheduler.starter().add(work).start();
         
         Sleep.millis(9000L);
     }

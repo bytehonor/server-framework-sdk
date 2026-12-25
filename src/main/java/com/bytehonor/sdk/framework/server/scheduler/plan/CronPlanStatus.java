@@ -6,7 +6,7 @@ import com.bytehonor.sdk.framework.server.context.ServerContext;
  * @author lijianqiang
  *
  */
-public class SpringPlanStatus {
+public class CronPlanStatus {
 
     private final String server;
 
@@ -18,7 +18,7 @@ public class SpringPlanStatus {
 
     private String date;
 
-    public SpringPlanStatus(String name) {
+    public CronPlanStatus(String name) {
         this.server = ServerContext.self().getId();
         this.name = name;
         this.paused = false;

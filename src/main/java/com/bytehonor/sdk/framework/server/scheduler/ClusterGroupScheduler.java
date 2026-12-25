@@ -9,9 +9,9 @@ import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
-import com.bytehonor.sdk.framework.server.scheduler.work.ClusterGroup;
-import com.bytehonor.sdk.framework.server.scheduler.work.ClusterGroupFactory;
-import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
+import com.bytehonor.sdk.framework.server.scheduler.group.ClusterGroup;
+import com.bytehonor.sdk.framework.server.scheduler.group.ClusterGroupManager;
+import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
 
 /**
  * <pre>
@@ -28,12 +28,12 @@ public final class ClusterGroupScheduler {
     private static final long INTERVALS = TimeConstants.MINUTE;
     private static final AtomicBoolean STARTED = new AtomicBoolean(false);
 
-    private final ClusterGroupFactory factory;
+    private final ClusterGroupManager manager;
     private final long delays;
     private final long intervals;
 
     private ClusterGroupScheduler() {
-        this.factory = new ClusterGroupFactory(INTERVALS * 2);
+        this.manager = new ClusterGroupManager(INTERVALS * 2);
         this.delays = DELAYS;
         this.intervals = INTERVALS;
     }
@@ -58,27 +58,27 @@ public final class ClusterGroupScheduler {
     }
 
     private void doHandle() {
-        if (factory.isEmpty()) {
+        if (manager.isEmpty()) {
             LOG.warn("competitor empty");
             return;
         }
-        factory.play();
+        manager.play();
     }
 
-    public static Starter starter(String server, SpringWorkLocker locker) {
+    public static Starter starter(String server, ClusterGroupLocker locker) {
         return new Starter(server, locker);
     }
 
     public static class Starter {
 
-        private Starter(String server, SpringWorkLocker locker) {
-            self().factory.init(server, locker);
+        private Starter(String server, ClusterGroupLocker locker) {
+            self().manager.init(server, locker);
         }
 
         public Starter add(ClusterGroup group) {
             Tools.requireNonNull(group, "group");
 
-            self().factory.add(group);
+            self().manager.add(group);
             return this;
         }
 

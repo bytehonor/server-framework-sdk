@@ -14,9 +14,9 @@ import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
  * 
  * @author lijianqiang
  */
-public abstract class ServerWork extends SafeTask {
+public abstract class Work extends SafeTask {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ServerWork.class);
+    private static final Logger LOG = LoggerFactory.getLogger(Work.class);
 
     /**
      * 返回任务循环间隔（毫秒）。

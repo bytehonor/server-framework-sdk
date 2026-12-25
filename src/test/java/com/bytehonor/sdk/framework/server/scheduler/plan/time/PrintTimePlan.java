@@ -3,11 +3,11 @@ package com.bytehonor.sdk.framework.server.scheduler.plan.time;
 import java.time.LocalDateTime;
 
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
-import com.bytehonor.sdk.framework.server.scheduler.plan.AbstractSpringPlan;
+import com.bytehonor.sdk.framework.server.scheduler.plan.AbstractCronPlan;
 import com.bytehonor.sdk.framework.server.scheduler.plan.time.TimeGroup.TimeGroupBuilder;
 import com.bytehonor.sdk.framework.server.scheduler.task.PrintTimeTask;
 
-public class PrintTimePlan extends AbstractSpringPlan {
+public class PrintTimePlan extends AbstractCronPlan {
 
     private TimeGroup group;
 

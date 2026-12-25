@@ -12,9 +12,10 @@
 | 2 | `ServerContext.env` 未赋值导致 `SpringServer.property()` 必 NPE | 只补一行赋值，其余加固拆开 | **已解决**：`init` 补 `self().env = env;` |
 | 3 | 响应包装与异常映射（类级注解、String 返回、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 已解决：3A、3B、3C、3D、3F 按 3.4 实施；3E 搁置；ServerBeautify 线已按 3.5 清理 |
 | 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | 待讨论 |
-| 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 讨论中：5.1 已实施；5.2/5.6 P1，5.3/5.4 P2，5.5/5.7 P3 待讨论 |
+| 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 讨论中：5.1 已实施；5.6 确认不改；5.2 讨论中；5.3/5.4 P2，5.5/5.7 P3 待讨论 |
 | 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | 待讨论 |
 | 7 | 打包与测试：库内 `application.properties`、依赖边界、Feign 死配置、长睡眠测试 | 低风险，可先做测试 Tag | 部分解决：测试 Tag 已做 |
+| 8 | scheduler 重构（阶段一）：三类任务标准化命名 + 三类三池 | plan / 单机 work / 集群 group 分包改名，后续各类型独立线程池 | 阶段一命名定稿并完成 SDK 改名（73 测试通过）；待同步 15 个 server 仓库（需先发 SDK 2.7.0） |
 
 ---
 
@@ -185,7 +186,7 @@
 | --- | --- | --- | --- |
 | **P0** | 5.1 | 集群租约失锁后旧节点不停止、新节点接管 → work 重复执行且旧节点不会自愈 | `crypto-bridge-server`（3 个 group / 10 个 ServerWork） |
 | **P1** | 5.2 | `ServerWork` 阻塞公共定时池，计划 tick 延迟跨分钟会漏执行 | 9 个 server 使用 `ServerWorkScheduler`；与 14 个使用 Plan 的服务共用 `ScheduleTaskPoolExecutor` |
-| **P1（安全，先确认）** | 5.6 | 调度管理端点默认暴露、GET 改状态、无鉴权 | 所有 server 自动注册；仓库内未搜到调用方，需确认运维脚本/网关暴露 |
+| **已确认不改** | 5.6 | 调度管理端点为运维用途、网关白名单放行；响应带 `server` 节点 id，多调用几次即可定位节点；`ExampleController` 保留 | 所有 server 自动注册；网关 `OAuthGuard.addWhite("**", "/<服务码>/actuator/**")` 全终端放行 |
 | **P2** | 5.3 | Plan 执行池无防重入、单 plan 异常中断同批 tick、记录在提交时写入、无界队列 | 14 个 server 使用 `SpringPlanScheduler` |
 | **P2** | 5.4 | Plan 以简单类名作 key、`required()` 抛 NPE | 全量；已核对当前 14 个有 plan 的 server 无同名 plan |
 | **P3** | 5.5 | 本地锁非原子；默认本地锁仅在 1 个服务使用 | 仅 `health-monitor-server`（默认本地锁，1 个 plan）；其余 13 个均传 Redis 锁 |
@@ -217,13 +218,88 @@
     - 单测 `ClusterGroupFactoryTest` 覆盖 4 个分支：重启接管、被抢后停 works 并可重新竞争、key 过期占回不断流、判空后被抢走则释放。
     - 本轮未做（后续可选加固）：`which` 与 `expireAt` 非原子的极小概率竞态（需改 `SpringWorkLocker.expireAt` 返回结果或 Lua 脚本）。
 - **5.2（P1）`ServerWork` 占用公共定时池**：`ServerWork` 直接 `scheduleAtFixedRate` 到 `ScheduleTaskPoolExecutor`（线程数=CPU 核数），与每分钟的 `SpringPlanTask`、`ClusterGroupScheduler` tick 共用线程；阻塞型 work（HTTP/DB）可能拖住计划 tick。`SpringPlanTask` 用执行时的 `LocalDateTime.now()` 匹配，延迟跨分钟会直接跳过该分钟计划。使用 `ServerWorkScheduler` 的 9 个 server（work 最多的是 `crypto-bridge-server` 10 个）；14 个使用 `SpringPlanScheduler` 的服务（`media-monitor-server` 24 个 plan、`stock-source-server` 19 个、`user-center-server` 12 个、`chain-monitor-server` 11 个等）都受影响。
+
+  **5.2 讨论记录（2026-12-25）：**
+
+  **A. 公共池定义与占用方（全仓库检索 `ScheduleTaskPoolExecutor`）**
+
+  - 池：`lang-framework-sdk/.../ScheduleTaskPoolExecutor` → `ThreadPoolBuilder.schedule("schedule-task-thread")` → `Executors.newScheduledThreadPool(availableProcessors)`（daemon，线程数 = CPU 核数，无界队列）。
+  - 占用该池的任务只有 5 类：
+    1. `SpringPlanScheduler` 的 `SpringPlanTask` tick：每 60s 一次（14 个服务）。
+    2. `ClusterGroupScheduler` tick：延迟 5s 后每 60s 一次（仅 `crypto-bridge-server`）。
+    3. 每个 `ServerWork` 的 fixed-rate 任务（9 个服务；`crypto-bridge-server` 注册 10 个，单节点按 group 活跃 4~5 个）。
+    4. `ServerWorkScheduler` 启动后延迟 2s 的一次性触发任务（执行完即结束）。
+    5. `rabbit-event-sdk` 的 `EventPayloadTask`：consumer 未注册时的延迟重试（一次性、轻量）。
+  - plan 本体不在这个池：`SpringPlanPoolExecutor` 是独立的 `ThreadPoolBuilder.half`（cores/2）线程池，`SpringPlanTask` 只负责每分钟筛选并提交任务。
+
+  **B. `ServerWork` 的耗时与阻塞点（逐服务核对实现）**
+
+  | 服务 | 节点活跃 work | 间隔 | 池线程上的阻塞调用 |
+  | --- | --- | --- | --- |
+  | crypto-bridge（Binance 组） | BinancePriceWork | 4.735s | HTTP 抓价（`AssetFetchers.price`） |
+  | | BinanceKlineWork | 60s | 仅投递 `RateLimitedExecutor` 后立即返回 |
+  | | BinanceSocketWork（一次性） | 100ms 后一次 | OkHttp 建连（connect 6s），之后心跳异步 |
+  | crypto-bridge（OKX 组） | OkxPriceWork | 4.91s | HTTP 抓价 |
+  | | OkxKlineWork | 60s | 投递后立即返回 |
+  | | OkxSocketWork（一次性） | 100ms 后一次 | OkHttp 建连 |
+  | crypto-bridge（Cex 组） | CurrencyFetchWork | 19s | 串行 3 个交易所 HTTP：Binance 钱包币种、OKX instruments、Upbit 币种 |
+  | | AnnounceFetchWork | 9s | Binance + OKX 公告 HTTP，且每条新公告一次 Redis `lock` |
+  | crypto-bridge（单机） | BinanceCookieWork / SpotRefreshWork | 1h / 12h | HTTP 刷新 cookie / 现货列表 |
+  | crypto-crawler | CexAnnounceWork | 11s | 2 个交易所公告 HTTP |
+  | | BinanceCookieWork | 1h | HTTP |
+  | access-proxy | NewsItemCacheBuildWork | 30m | 遍历所有新闻频道逐个 HTTP 抓取 |
+  | crypto-hedge | SignalProfileCacheWork | 19m | DB/cache init |
+  | stock-monitor | SignalProfileCacheWork / AssetProfileCacheWork | 21m / 5h | DB/cache init |
+  | stock-source | AssetProfileCacheWork | 5h | DB/cache init |
+  | media-monitor | LexiconCacheWork | 7h | cache init |
+
+  - HTTP 超时：`HttpBeautify` 默认 connect 5s / read 5s；websocket 的 OkHttp connect 6s / read 5s。串行多次调用的 work（CurrencyFetch 3 次、AnnounceFetch 2 个交易所 + N 次 Redis、NewsItemCacheBuild 遍历频道）单次 tick 最坏可占用线程 10~20s 以上，且没有单次执行超时限制。
+  - `scheduleAtFixedRate` 不会让同一 work 并发，但单次执行超过间隔时下一次会在完成后立即开始，等于该线程被这一个 work 持续占用。例如 `AnnounceFetchWork` 间隔 9s，一次 Binance+OKX HTTP 超时（5s+5s）就超过 9s。
+
+  **C. 当前代码下的失效路径**
+
+  1. **plan tick 延迟跨分钟 → 该分钟计划被跳过**：`SpringPlanTask.handle()` 先 `Sleep.rand(1, 9)`（实际是 100~900ms，`Sleep.rand` 内部乘了 100），再取 `LocalDateTime.now()` 作为匹配时间。各服务 `secondAt` 为 0/5/10/13/15/20/27/30/33/35/43，正常执行在分钟内完成，不会跨分钟。若公共池线程被 work 占满导致 tick 排到 60s 之后（或长 GC/容器暂停），`now()` 已是下一分钟，被拖过的那一分钟不会执行。95 处 `TimeGroup` 配置中大多数是**指定分钟**（如 `minutes(43).hours(2)`、`minutes(14,44)`、`minutes(3,13,23,33,43,53)`），漏一次要等下一个匹配时间（数小时或次日），不是下一分钟就补。
+     - `scheduleAtFixedRate` 在延迟后会立即补跑后续实例，但补跑实例读到的 `now()` 都是同一分钟；`SpringPlanKeygen` 的锁 key 只精确到分钟（`prefix:yyyy-MM-dd HH:mm`），`RedisPlanLocker`/`CachePlanLocker` 的锁 TTL 为 2~3 分钟，同一分钟重复执行会被锁挡掉。因此结果是“不会重复执行，但错过的分钟不会补”。
+  2. **集群租约 tick 延迟 → 丢租约**：`ClusterGroupScheduler` tick 含 Redis 往返，续约周期 1min、TTL 2min；延迟超过 1 分钟就可能丢租约。5.1 已能自愈（`which==null` 占回，或失锁停 works 后重抢），但期间 works 会停/重启，或 group 被空闲节点接管。
+  3. **work 相互拖累**：`crypto-bridge-server` Cex 节点在公共池上有 4 个常驻 work（CurrencyFetch 19s、AnnounceFetch 9s、Cookie 1h、Spot 12h）+ plan tick + cluster tick，共 6 个任务。若生产机为 2~4 核，高频网络 work 变慢时很容易占满线程：CurrencyFetch 慢会拖住 AnnounceFetch 的 9s 节奏，也会拖住 tick。其余服务每节点只有 1~2 个 work，风险低。
+
+  **D. 可选方案**
+
+  - **方案 A（推荐）：works 与 tick 全部独立调度域**
+    - `ServerWorkFactory` 持有私有 `ScheduledThreadPoolExecutor`（daemon，大小 = 已注册 work 数，线程名前缀 `server-work-`）：`play()` 时创建并调度全部 work，`stop()` 时取消全部 future 并 `shutdownNow()` 释放线程；`ServerWork.schedule()` 改为使用该 executor（对外 `intervals()`/`handle()` API 不变）。池大小等于 work 数，固定速率任务同一时刻至多各一个在执行，等价于“每个 work 一条线程”，work 之间不再互相等待。
+    - `SpringPlanScheduler` tick 与 `ClusterGroupScheduler` tick 各用一个独立单线程定时线程（`ThreadPoolBuilder.scheduleSingle`），互相不阻塞，也不受 work 影响。
+    - 结果：`ScheduleTaskPoolExecutor` 只剩 rabbit 重试等轻量任务；work、plan tick、cluster tick 三类互不干扰。代价：每服务固定多 2 个 daemon 线程，每活跃 work 1 个 daemon 线程（crypto-bridge 每节点 4~5 个，其余服务 1~2 个）。
+  - **方案 B（最小改动）：只把两个 tick 移出公共池**
+    - 只改 `SpringPlanScheduler`、`ClusterGroupScheduler`（各用一个单线程定时线程），works 仍共用 CPU 核数池。
+    - tick 不再被 work 阻塞，改动最小（2 个类）。但 work 之间仍会互相拖累（crypto-bridge Cex 节点、crypto-crawler），rabbit 重试也仍可能被 work 拖住。
+  - **方案 C：只把 works 移出公共池**
+    - 只改 `ServerWork`/`ServerWorkFactory`（私有池），tick 留公共池。公共池剩余只有两个很轻的 tick 与 rabbit 重试；但 plan tick 与 cluster tick 仍互相影响（Redis 慢时一个阻塞另一个），改动大于 B、安全性不如 A。
+  - **不在本轮范围**：`ServerWork` 的执行节奏（fixed-rate 改成 fixed-delay 等）会改变所有 work 实际频率语义，建议本轮只做线程隔离、节奏保持不变。
+
+  **E. 待确认**
+
+  1. 生产机器 CPU 核数（用于评估现状风险）；是否实际观察到过 plan 漏跑（指定分钟未执行）？
+  2. 选 A / B / C？（推荐 A，一次把三类任务隔离干净，改动集中在 4 个 SDK 类 + 测试）
+  3. 方案 A 中“每 work 1 线程（由私有池大小 = work 数实现）”是否可接受？还是希望所有 work 共用一个固定大小的池（如 4 线程，慢 work 仍可能互相延迟）？
 - **5.3（P2）`SpringPlanPoolExecutor` / `SpringPlanTask`**：无界队列；无同计划防重入（计划执行超过 1 分钟时下一分钟 tick 重叠，手动 `run` 与 tick 可并发）；单个 `plan.create()` 异常会中断同批后续计划；执行记录在提交时写入（失败也显示已执行）；无优雅关闭。
 - **5.4（P2）`SpringPlanFactory`**：以类简单名作 key，同名不同类静默覆盖（当前各服务未发现同名 plan，属防呆）；`required()` 用 `NPE(message=name)`，管理接口传未知名称时提示不明确（3D 改动后 NPE 会变成 101 SYSTEM_ERROR）。
 - **5.5（P3）本地锁竞态/默认本地锁**：`CachePlanLocker` 使用 `lang-framework-sdk` 的 `SpringLocker.lock()`（`getIfPresent` 后再 `put`，非原子），但 `SpringPlanTask` 是单线程每分钟调用一次，进程内并发实际不触发；仅 `health-monitor-server` 使用 `SpringPlanScheduler.start()` 默认本地锁（需确认是否单节点部署），其余 13 个服务均传 Redis 锁实现。
-- **5.6（P1，安全，先确认）调度管理端点**：`SpringServerAutoConfiguration` 无条件注册 `SchedulerController`（`/actuator/scheduler/plans|detail|pause|play|run|print/{name}`），状态变更使用 GET、无鉴权；`run` 不走集群锁与暂停标记；`ExampleController` 同样无条件注册。仓库内未搜到 `/actuator/scheduler` 的调用方，需确认是否有运维手工脚本、以及经由网关是否对外可达。
+- **5.6（P1，运维确认）调度管理端点**：`SpringServerAutoConfiguration` 无条件注册 `SchedulerController`（`/actuator/scheduler/plans|detail|pause|play|run|print/{name}`），状态变更使用 GET；`ExampleController` 同样无条件注册。
+
+  **5.6 确认与实测（2026-12-25）：**
+
+  - 网关 `cloud-gateway-server/AccessStarter.init()`：`OAuthGuard.addWhite("**", "/cbs/actuator/**")`（以及 mms/cms/ces/chs/css/sms/shs/sss/ucs/pcs 的 `/actuator/**`、`/command/**`）按 terminal=`**` 放行，确认 `/actuator/**` 是给运维用的既定放行设计，不带 token 可访问。
+  - `GET https://api.bytehonor.com/cbs/actuator/scheduler/plans`（无 token）实测返回：HTTP 200，`server: common-basic-server-30060`，`total: 5`；其中 `MessageAlarmConfigCachePlan`、`MessageCountStatsPlan`、`MessageHistoryRecordClearPlan` 的 `time=0, date=""`，`ResourceStoreAgainPlan` 为 `2026-12-25 21:44:15`，`TencentAccessTokenRefreshPlan` 为 `2026-12-25 20:58:15`，`paused` 均为 false。
+  - `GET .../scheduler/detail/ResourceStoreAgainPlan` 正常；`GET .../actuator/example/hello` 也公开放行，返回 `Hello from the ExampleController!`。
+  - 由此发现的实际问题：
+    1. **暂停/播放/执行记录都是节点本地内存**：`SpringPlanPauseCache`、`SpringPlanRecordCache` 为进程内静态缓存。`plans/detail` 只反映被网关路由到的那个节点（否则会出现 `time=0/date=""`，不代表没跑）；`pause/play` 只作用于该节点，多节点下其他节点抢到 Redis 计划锁时仍会照常执行（暂停不可靠）。这是运维可用性的真实缺陷，需决定是否改为 Redis 共享状态（或明确仅单节点语义）。
+    2. `run/{name}` 直接在本节点执行，不走 Redis 计划锁与 paused 判断；强制触发是运维本意，但重复/并发调用存在重叠风险（与 5.3 防重入相关）。
+    3. `ExampleController` 为遗留示例端点，已公开可达，无业务价值，建议删除或加开关。
+    4. 无鉴权 + GET 改状态：在网关白名单下任何知道 URL 的外部调用方都能 pause/play/run；后续是否在网关加 IP/秘密 header 限制或改 POST，取决于运维脚本能否调整，由用户确认。
+  - **结论（2026-12-25，用户确认）：5.6 不改动。** `plans`/`detail` 响应中的 `server` 字段即节点 id，多调用几次即可知道命中了哪个节点；`ExampleController` 保留；无鉴权与 GET 改状态保持现状（运维用途，网关白名单放行）。
 - **5.7（P3）`TimeGroup`**：`day` 与 `week` 同时配置是 AND（标准 cron 是 OR）；`day=31` 在 2 月静默不触发；`minutes/hours/days/weeks` 构建期不校验、到 `done()` 才报错；`getCrons()` 返回内部可变列表；`TimeCronBuilder` 与 `TimeGroupBuilder` 能力重复（server 全部使用 `TimeGroupBuilder`）。已核对现网配置：无服务同时配 day+week，day 取值 2/11/12/22，未触发缺陷。
 
-**建议讨论与推进顺序：** 5.1（先定失锁后行为与接管时长）→ 5.2（独立执行池 + 防重入）→ 5.6（先确认运维/网关情况再决定开关与 POST）→ 5.3/5.4 → 5.5/5.7。调度改动涉及线程与时序，每项单独评审、单独发布，并优先在 `crypto-bridge-server` 等有集群 work 的服务验证。
+**建议讨论与推进顺序：** 5.1（已实施）→ 5.2（调度线程隔离，讨论中，优先确认方案 A/B/C）→ 5.3/5.4 → 5.5/5.7；5.6 已确认不改。调度改动涉及线程与时序，每项单独评审、单独发布，并优先在 `crypto-bridge-server` 等有集群 work 的服务验证。
 
 ---
 
@@ -244,6 +320,164 @@
 - **7.5 文档**：README 一行；`doc/README.md` 是无关 SQL DDL 与依赖片段。
 
 **待确认：** 7.4 的 `@Tag("slow")` 与 7.1/7.2 的低风险调整是否可以先做（不改变业务行为）。
+
+---
+
+## 8. scheduler 重构（阶段一）：标准化命名
+
+> 方向（2026-12-25，用户确认）：三类任务 = **plan**（集群内单节点执行）、**单机 work**（每个节点都执行）、**集群 group**（节点竞争持有，持有期间执行组内 work）；三类任务各自一个独立池，类型内共享、类型间隔离。重构从「按实际使用情况统一命名与分包」开始，命名定稿后再做三池改造与内部行为修正（5.2/5.3/5.4 等）。
+> 生产机器规格：一般为 2 核 4G。
+
+### 8.1 实际使用面（命名的事实依据）
+
+| 类型 | 入口类（现名） | 使用它的 server | 相关实现类 | 服务端引用规模 |
+| --- | --- | --- | --- | --- |
+| a plan | `scheduler.SpringPlanScheduler` | 14 个（含 spring-demo） | 96 个 `AbstractSpringPlan` 子类；14 个 `SpringPlanLocker` 子类（`RedisPlanLocker` / `RedisTaskLocker`） | 96 个 plan 文件 + 14 个启动类 + 14 个 locker 类 |
+| b 单机 work | `scheduler.ServerWorkScheduler` | 7 个：access-proxy、crypto-bridge、crypto-crawler、crypto-hedge、media-monitor、stock-monitor、stock-source | 18 个 `ServerWork` 子类（crypto-bridge 10 个） | 18 个 work/测试文件 + 9 个入口引用文件（7 启动类 + 2 测试） |
+| c 集群 group | `scheduler.ClusterGroupScheduler` | 1 个：crypto-bridge（3 个 group：Binance/Okx/Cex，共 10 个 work） | 3 个 `ClusterGroup` 子类；`SpringWorkLocker` 服务端实现 2 处（crypto-bridge、crypto-crawler） | 3 个 group 类 + 2 个 locker 类 |
+
+> 补充：crypto-crawler 的 `RedisPlanLocker` / `RedisWorkLocker` 在项目内无任何引用（其 `SchedulerStarter` 只用单机 work），属遗留代码。
+
+### 8.2 命名问题（为什么需要规范）
+
+1. **`Spring` 前缀泛滥且无信息量**：scheduler 包 26 个类中 15 个以 `Spring` 开头（`SpringPlanScheduler`、`SpringPlan`、`AbstractSpringPlan`、`SpringPlanFactory`、`SpringPlanTask`、`SpringPlanPoolExecutor`、`SpringPlanStatus`、`SpringPlanLocker`、`SpringPlanKeygen`、`SpringPlanUtils`、`SpringPlanPauseCache`、`SpringPlanRecordCache`、`SpringWorkLocker` 等），而单机/集群的类又不带，风格不统一。
+2. **3 个 `*Factory` 都不是工厂**：
+   - `SpringPlanFactory`：plan 注册表（add / list / required / optional / status）；
+   - `ServerWorkFactory`：一组 work 的调度生命周期容器（add / play / stop，持有 future）；
+   - `ClusterGroupFactory`：集群组租约协调器（竞争 / 续约 / 失锁释放）。
+3. **`SpringPlanTask` 是每分钟的派发 tick**（随机睡 100~900ms → 抢分钟锁 → 筛选 plan → 提交执行），不是业务任务；**`SpringPlanPoolExecutor`** 是 plan 业务任务的执行池，不是调度池。`Task` / `PoolExecutor` 容易与定时线程池混淆。
+4. **两个 Locker 语义不同**：`SpringPlanLocker` 是 plan 的分钟级互斥（`accept(ldt)` + `lock(key)`）；`SpringWorkLocker` 是 group 的租约（`lock(key,value,ttl)` / `which(key)` / `expireAt`，owner + 到期续约）。`CachePlanLocker` 实际是本地内存实现，对应服务端 `RedisPlanLocker`。
+5. **`ServerWork` 概念重叠**：既是单机 work 的基类，也是集群 group 内的任务单元；`ServerWorkScheduler` 看不出「单机、每节点都执行」，容易与集群概念混。
+6. **包边界不清**：`scheduler.work` 里混放了 `ClusterGroup`、`ClusterGroupFactory`、`SpringWorkLocker`，看不出属于哪种任务。
+7. **方法名不直观**：`ClusterGroup.subject()` 实际是组名/租约 key；`SpringWorkLocker.which()` 返回 owner。
+8. **遗留死代码**：`scheduler.constant.ServerEndpointConstants` 全仓库零引用（只有 `SCHEDULER_ENDPOINT = "scheduler"`）。
+
+### 8.3 命名规范（约定）
+
+1. **包按三类型划分，三个入口类保留在 `scheduler` 根包**（启动类只依赖三个入口，类型一眼可辨）：
+   - `scheduler`：`PlanScheduler`、`WorkScheduler`、`ClusterGroupScheduler`；
+   - `scheduler.plan`：plan 类型内部实现（保留 `cache` / `lock` / `time` / `util` 子包）；
+   - `scheduler.work`：单机 work 类型内部实现 + `Work` 任务基类（被 group 复用）；
+   - `scheduler.group`：集群 group 类型内部实现（从 `scheduler.work` 拆出）；
+   - `scheduler.constant`：常量。
+2. **类名前缀即类型**：`Plan*` / `Work*` / `ClusterGroup*`；跨类型共用的任务单元只保留 `Work` 一个类。
+3. **禁用/避免**：无信息量的 `Spring` 前缀；名不符实的 `Factory`；表示 tick 的 `Task`。
+4. **角色后缀固定**：
+   - `*Scheduler`：对外入口（单例）；
+   - `*Registry`：注册表；`*Manager`：运行时协调；`*Dispatcher`：定时扫描/派发；
+   - `*Pool`：类型专属线程池（阶段二：`PlanPool` / `WorkPool` / `ClusterGroupPool`，一类型一个、类型内共享）；
+   - `*Locker`：锁/租约存储抽象（服务端提供 Redis 实现）；
+   - `*Status`：运维视图对象；`*Cache`：节点本地缓存；`Abstract*`：抽象基类。
+5. **方法动词统一（建议）**：生命周期 `start()/stop()`（替代 `play()`）；租约查询 `owner()`（替代 `which()`）；加锁 `tryLock()`（替代 `lock()`）。
+
+### 8.4 类名映射（最终定稿，阶段一已按此在 SDK 实施）
+
+| 现名 | 新名 | 职责说明 | 服务端影响 |
+| --- | --- | --- | --- |
+| `scheduler.SpringPlanScheduler` | `scheduler.CronPlanScheduler` | a 类型入口；方法名不变（`start/add/plans/detail/pause/play/run/print`） | 14 个启动类 + SDK `SchedulerController` |
+| `scheduler.ServerWorkScheduler` | `scheduler.NodeWorkScheduler` | b 类型入口（单机：每节点执行） | 7 个启动类 + 2 个测试 |
+| `scheduler.ClusterGroupScheduler` | 不变（`scheduler` 根包） | c 类型入口 | 1 个启动类 |
+| `plan.SpringPlan` | `plan.CronPlan` | plan 定义接口（`accept/create/print`） | 仅 SDK（实现类经 Abstract） |
+| `plan.AbstractSpringPlan` | `plan.AbstractCronPlan` | plan 抽象基类（`group()`/`accept()`/`print()`） | 96 个 plan 类 |
+| `plan.SpringPlanFactory` | `plan.CronPlanRegistry` | plan 注册表 + 状态组装 | 仅 SDK |
+| `plan.SpringPlanTask` | `plan.CronPlanDispatcher` | 每分钟派发 tick | 仅 SDK |
+| `plan.SpringPlanPoolExecutor` | `plan.CronPlanPool` | plan 业务执行池（阶段二成为 a 类型专属池） | 仅 SDK |
+| `plan.SpringPlanStatus` | `plan.CronPlanStatus` | 运维视图（server/name/paused/time/date） | 仅 SDK |
+| `plan.cache.SpringPlanPauseCache` | `plan.cache.CronPlanPauseCache` | 节点本地暂停集合 | 仅 SDK |
+| `plan.cache.SpringPlanRecordCache` | `plan.cache.CronPlanRunRecordCache` | 节点本地最近执行时间 | 仅 SDK |
+| `plan.lock.SpringPlanLocker` | `plan.lock.CronPlanLocker` | plan 分钟锁抽象 | 14 个服务端 locker 类 |
+| `plan.lock.CachePlanLocker` | `plan.lock.LocalCronPlanLocker` | 本地内存实现（默认） | 仅 SDK |
+| `plan.lock.SpringPlanKeygen` | `plan.lock.CronPlanLockKeys` | 锁 key 生成（`prefix:yyyy-MM-dd HH:mm`） | 仅 SDK |
+| `plan.util.SpringPlanUtils` | `plan.util.CronPlanDelayUtils` | secondAt 对齐启动延迟计算 | 仅 SDK |
+| `plan.time.*`（`TimeGroup`/`TimeCron`/`TimeGroupPrinter`/`TimeCronBuilder`） | 不变 | 时间规则；96 个 plan 通过 `TimeGroup group()` 实现，改名要连动字段与方法，收益低 | — |
+| `work.ServerWork` | `work.Work` | 周期任务单元（`intervals()`/`handle()`），单机与 group 共用 | 18 个文件（7 个服务） |
+| `work.ServerWorkFactory` | `work.WorkSet` | 一组 work + 调度句柄的生命周期容器（`add/play/stop`） | 仅 SDK |
+| `work.ClusterGroup` | `group.ClusterGroup` | c 类型组定义（名字 + work 列表 + start/stop） | 3 个 group 类（crypto-bridge） |
+| `work.ClusterGroupFactory` | `group.ClusterGroupManager` | c 类型租约竞争 / 续约 / 失锁释放 | 仅 SDK |
+| `work.lock.SpringWorkLocker` | `group.lock.ClusterGroupLocker` | c 类型租约存储抽象（owner/ttl） | 2 个服务端实现类 |
+| `constant.ServerEndpointConstants` | 删除（零引用） | 仅一个无用的 `SCHEDULER_ENDPOINT` 常量 | 无 |
+
+**阶段一明确不改（留待阶段二/后续）**：
+- `TimeGroup` / `TimeCron` / `TimeGroupPrinter` / `TimeCronBuilder` 与 `plan.time` 包保持不变；
+- 方法级命名不变：`ClusterGroup.subject()`、`ClusterGroupLocker.which()/lock()/expireAt()`、内部 `play()`；
+- 服务端 locker 类名不变（`RedisPlanLocker` / `RedisTaskLocker` / `RedisWorkLocker` 仅改继承的基类/接口）；`RedisTaskLocker` 统一改名与 crypto-crawler 无引用 locker 的清理另议；
+- `SchedulerController` 暂不改名（URL `/actuator/scheduler/**` 不变）。
+
+**可选后续清理**：
+- `RedisTaskLocker`（chain-monitor、media-monitor、user-center、spring-demo 共 4 处，实现与 `RedisPlanLocker` 完全相同）→ 统一为 `RedisPlanLocker`；
+- `RedisWorkLocker`（crypto-bridge、crypto-crawler）→ `RedisClusterGroupLocker`；
+- crypto-crawler 的 `RedisPlanLocker` / `RedisWorkLocker` 无引用，确认后可删除。
+
+### 8.5 阶段二（三类三池）命名预留
+
+- 三个类型各自一个专属池（类型内共享、类型间隔离）：`CronPlanPool`（a）、`NodeWorkPool`（b）、`ClusterGroupPool`（c）。
+- 需注意：`CronPlanDispatcher` tick 与 plan 业务任务同属 a 类型、租约 tick 与 group work 同属 c 类型。若 tick 与业务任务在同一线程池争线程，5.2 的 tick 饥饿与 5.1 的续约延迟仍会发生。建议每个类型域内保留独立的定时线程（业务线程数受限），具体在阶段二设计确认。
+- 三个入口的 API 风格统一（如 `XxxScheduler.starter(...).add(...).start()`）留到阶段二；阶段一只改类名/包名与方法签名不变，以便 server 侧是纯机械替换。
+
+### 8.6 待确认（阶段一已按最小改动处理，未确认项顺延）
+
+1. `ServerWorkScheduler` → `NodeWorkScheduler`、`ServerWorkFactory` → `WorkSet`、`SpringPlanPoolExecutor` → `CronPlanPool`：**已确认并实施**（领域名 `CronPlan` / `NodeWork` / `ClusterGroup` 确定后按类型前缀统一）。
+2. `TimeGroup` / `TimeCron` 及 `plan.time` 包不动：阶段一按此处理（未改）。
+3. 方法级重命名（`subject()`→`name()`、`which()`→`owner()`、`lock()`→`tryLock()`、`play()`→`start()`/`tick()`）：**顺延到阶段二**，阶段一未改。
+4. 服务端 `RedisTaskLocker` → `RedisPlanLocker`、`RedisWorkLocker` → `RedisClusterGroupLocker`：阶段一不同步改，服务端仅改 `extends/implements` 的基类/接口；可选清理见 8.4。
+5. `SchedulerController` 改名 `PlanAdminController`：暂不做。
+
+### 8.7 实施记录与影响面
+
+**阶段一 SDK 已实施（2026-12-25）**：
+- `server-framework-sdk`：类重命名 + `scheduler.group` 拆包 + 删除 `ServerEndpointConstants`；内部引用与测试同步更新（测试类也按新名重命名/移包：`CronPlanSchedulerTest`、`NodeWorkSchedulerTest`、`CronPlanDelayUtilsTest`、`group.ClusterGroupManagerTest` 等）。
+- 验证：`./gradlew test --offline` **73 个用例全部通过**（未提交）。
+- 未做旧名兼容壳。
+
+**待做：15 个 server 仓库机械替换（下一批）**（每个都是独立 git 仓库，需分别提交）：
+- 96 个 plan 文件：`AbstractSpringPlan` → `AbstractCronPlan`（import + extends）；
+- 14 个启动类：`SpringPlanScheduler` → `CronPlanScheduler`；
+- 14 个 locker 类：`extends SpringPlanLocker` → `extends CronPlanLocker`；
+- 7 个 work 服务：启动类 `ServerWorkScheduler` → `NodeWorkScheduler`，18 个文件 `ServerWork` → `Work`；
+- crypto-bridge：3 个 group 类 `ClusterGroup` 包路径改为 `scheduler.group.ClusterGroup`，`RedisWorkLocker` 实现 `ClusterGroupLocker`；crypto-crawler 的 `RedisWorkLocker` 同步改接口 import。
+- 依赖前提：server 目前依赖已发布的 `server-framework-sdk:2.6.11`；需先将改名后的 SDK 版本升级（建议 `2.7.0`）并发布到私有仓库或本地 maven，再逐个 server 改依赖版本 + 机械替换 + `compileJava --offline` 验证。
+
+### 8.8 类型领域命名（2026-12-25 已确认）
+
+用户提出的形态：**修饰词 + 领域词**（`XXXPlan`、`NodeWork`、`ClusterGroup`）。
+
+**领域词评估（建议保留 Plan / Work / Group）**
+
+| 领域词 | 结论 | 说明与备选 |
+| --- | --- | --- |
+| Plan | 保留 | 96 个服务端 plan 类已全部以 `Plan` 结尾；`Schedule` 与 Scheduler 概念重叠；`Job` 需改 96 个类名；`Task` 与业务 `SafeTask` / `XxxTask` 冲突 |
+| Work | 保留 | 18 个服务端类以 `Work` 结尾，被单机与 group 复用；`Job` 可作备选但需改 18 个类名；`Task` 冲突；`Worker` 语义变成执行者 |
+| Group | 保留 | `ClusterGroup` 准确表达“节点竞争持有的一组 work”；`Shard`/`Partition` 易理解为数据分片，`Slot`/`Pool` 不符合语义，`Lease` 只描述租约 |
+
+**修饰词评估**
+
+| 类型 | 推荐 | 备选 | 理由 |
+| --- | --- | --- | --- |
+| a 定时计划 | `CronPlan` | `TimedPlan`、`MinutePlan`、`ClusterPlan`、`ExclusivePlan` | `Cron` 对应 `TimeCron`/`TimeGroup`，直指“按时间规则触发”；`MinutePlan` 绑定当前分钟粒度，未来加秒级会过时；`ClusterPlan` 与 `ClusterGroup` 前缀相混，且集群互斥属于 scheduler/locker 的职责，不是 plan 对象本身；`TimedPlan` 偏泛；`ExclusivePlan` 强调互斥但稍隐晦 |
+| b 单机 work | `NodeWork` | `LocalWork`、`StandaloneWork` | Node = 节点级、每节点各执行一份，与 Cluster 级对举；`LocalWork` 易与本地锁/本地缓存混淆；`StandaloneWork` 较长且与 Cluster 不成对 |
+| c 集群 group | `ClusterGroup` | `ClusterShard`、`ClusterSlot`、`ClusterTeam` | 沿用现有概念，语义准确 |
+
+**展开后的命名示例（若确认 `CronPlan` / `NodeWork` / `ClusterGroup`）**
+
+- a：`CronPlanScheduler`、`CronPlan`（接口）、`AbstractCronPlan`、`CronPlanRegistry`、`CronPlanDispatcher`、`CronPlanPool`、`CronPlanStatus`、`CronPlanPauseCache`、`CronPlanRunRecordCache`、`CronPlanLocker`、`LocalCronPlanLocker`、`CronPlanLockKeys`、`CronPlanDelayUtils`；服务端业务类仍为 `XxxPlan`（`extends AbstractCronPlan`）。
+- b：`NodeWorkScheduler`、`NodeWorkPool`；任务基类 `Work`（单机与 group 共用）、`WorkSet`（共用容器）。不建议把基类叫 `NodeWork`：group 内的 work 只在持有组的一个节点执行，不是每节点执行，语义会冲突。
+- c：`ClusterGroupScheduler`、`ClusterGroup`、`ClusterGroupManager`、`ClusterGroupPool`、`ClusterGroupLocker`。
+
+**确认（2026-12-25，用户）**：类型领域名确定为 `CronPlan`、`NodeWork`、`ClusterGroup`。
+
+**任务基类 / 容器命名讨论（2026-12-25）**：用户提议基类 `Mission`、容器 `MissionSet`，避免 `Work` 重复出现。核查后建议仍用 `Work` / `WorkSet`，理由：
+1. `Mission` 在该调度模块中已被占用：crypto-bridge 三个 group 的 `subject()` 分别是 `BinanceMission`、`OkxMission`、`CexMission`（Redis 租约 key）；业务侧还有 `AssetMissionRequestPlan/Task`、`MissionContext`、`AccountCheckMission` 等。再用 `Mission` 表示任务基类会出现一词两义。
+2. 与已确认的 `NodeWork` 不同词根：`NodeWorkScheduler.add(Mission)` 读起来断层；用 `Work` 则是 `NodeWork`（节点级 work）与 `Work` 同根，`ClusterGroup` 的成员也是 `Work`。
+3. 改造面：基类改 `Work` 时 18 个业务类 `XxxWork` 只改 `extends`，类名不变；若基类叫 `Mission`，要么 18 个类全改名 `XxxMission`（含启动类、group 类、测试引用，且与业务 Mission 类名难区分），要么出现 `XxxWork extends Mission` 后缀不一致。
+4. 若坚持用新词避免 `Work` 重复，`Job` / `JobSet` 比 `Mission` 更合适（Java 定时任务通用词、无现有冲突），但同样需把 18 个业务类改名为 `XxxJob`。
+
+**最终确认（2026-12-25，用户）**：任务基类/容器确定为 **`Work` / `WorkSet`**。
+
+**最终命名定稿**：
+- 类型领域：`CronPlan`（a）、`NodeWork`（b）、`ClusterGroup`（c）；
+- 任务单元/容器：`Work` / `WorkSet`；
+- 三个入口：`CronPlanScheduler`、`NodeWorkScheduler`、`ClusterGroupScheduler`（均在 `scheduler` 根包）；
+- 类型包：`scheduler.plan` / `scheduler.work` / `scheduler.group`，完整映射见 8.4。
 
 ---
 

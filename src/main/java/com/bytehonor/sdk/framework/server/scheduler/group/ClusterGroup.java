@@ -1,18 +1,20 @@
-package com.bytehonor.sdk.framework.server.scheduler.work;
+package com.bytehonor.sdk.framework.server.scheduler.group;
 
 import com.bytehonor.sdk.framework.lang.core.Tools;
+import com.bytehonor.sdk.framework.server.scheduler.work.Work;
+import com.bytehonor.sdk.framework.server.scheduler.work.WorkSet;
 
 /**
- * 集群任务分组抽象，按主题组织一组 {@link ServerWork}。
+ * 集群任务分组抽象，按主题组织一组 {@link Work}。
  * 
  * @author lijianqiang
  */
 public abstract class ClusterGroup {
 
-    private final ServerWorkFactory factory;
+    private final WorkSet workSet;
 
     public ClusterGroup() {
-        this.factory = new ServerWorkFactory();
+        this.workSet = new WorkSet();
     }
 
     /**
@@ -21,10 +23,10 @@ public abstract class ClusterGroup {
      * @param work 任务实例
      * @return 当前分组实例
      */
-    public final ClusterGroup add(ServerWork work) {
+    public final ClusterGroup add(Work work) {
         Tools.requireNonNull(work, "work");
 
-        factory.add(work);
+        workSet.add(work);
         return this;
     }
 
@@ -39,13 +41,13 @@ public abstract class ClusterGroup {
      * 启动当前分组内的全部任务。
      */
     public final void start() {
-        this.factory.play();
+        this.workSet.play();
     }
 
     /**
      * 停止当前分组内已调度的全部任务（失去集群租约时调用）。
      */
     public final void stop() {
-        this.factory.stop();
+        this.workSet.stop();
     }
 }

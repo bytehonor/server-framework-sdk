@@ -6,7 +6,7 @@ import java.time.LocalTime;
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.util.TimeKit;
 
-public class SpringPlanUtils {
+public class CronPlanDelayUtils {
 
     public static long delaySeconds(int secondAt) {
         validSecond(secondAt);

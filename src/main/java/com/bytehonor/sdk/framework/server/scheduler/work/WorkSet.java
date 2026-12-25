@@ -10,20 +10,20 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 
 /**
- * 维护并启动 {@link ServerWork} 任务集合的工厂类。
+ * 维护并启动 {@link Work} 任务集合的工厂类。
  * 
  * @author lijianqiang
  */
-public final class ServerWorkFactory {
+public final class WorkSet {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ServerWorkFactory.class);
+    private static final Logger LOG = LoggerFactory.getLogger(WorkSet.class);
 
-    private final List<ServerWork> works;
+    private final List<Work> works;
 
     private final List<ScheduledFuture<?>> futures;
 
-    public ServerWorkFactory() {
-        this.works = new ArrayList<ServerWork>();
+    public WorkSet() {
+        this.works = new ArrayList<Work>();
         this.futures = new ArrayList<ScheduledFuture<?>>();
     }
 
@@ -32,7 +32,7 @@ public final class ServerWorkFactory {
      * 
      * @return 任务列表
      */
-    public List<ServerWork> works() {
+    public List<Work> works() {
         return works;
     }
 
@@ -51,7 +51,7 @@ public final class ServerWorkFactory {
      * @param work 任务实例
      * @return 当前工厂，便于链式调用
      */
-    public ServerWorkFactory add(ServerWork work) {
+    public WorkSet add(Work work) {
         Tools.requireNonNull(work, "work");
 
         works.add(work);
@@ -64,7 +64,7 @@ public final class ServerWorkFactory {
     public synchronized void play() {
         stop();
         LOG.info("play works:{}", works.size());
-        for (ServerWork work : works) {
+        for (Work work : works) {
             try {
                 futures.add(work.schedule());
             } catch (Exception e) {

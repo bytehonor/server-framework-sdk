@@ -9,8 +9,8 @@ import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
-import com.bytehonor.sdk.framework.server.scheduler.work.ServerWork;
-import com.bytehonor.sdk.framework.server.scheduler.work.ServerWorkFactory;
+import com.bytehonor.sdk.framework.server.scheduler.work.Work;
+import com.bytehonor.sdk.framework.server.scheduler.work.WorkSet;
 
 /**
  * <pre>
@@ -19,24 +19,24 @@ import com.bytehonor.sdk.framework.server.scheduler.work.ServerWorkFactory;
  * 
  * @author lijianqiang
  */
-public final class ServerWorkScheduler {
+public final class NodeWorkScheduler {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ServerWorkScheduler.class);
+    private static final Logger LOG = LoggerFactory.getLogger(NodeWorkScheduler.class);
 
     private static final long DELAYS = TimeConstants.SECOND * 2;
     private static final AtomicBoolean STARTED = new AtomicBoolean(false);
 
-    private final ServerWorkFactory factory;
+    private final WorkSet workSet;
 
-    private ServerWorkScheduler() {
-        this.factory = new ServerWorkFactory();
+    private NodeWorkScheduler() {
+        this.workSet = new WorkSet();
     }
 
     private static class LazyHolder {
-        private static ServerWorkScheduler SINGLE = new ServerWorkScheduler();
+        private static NodeWorkScheduler SINGLE = new NodeWorkScheduler();
     }
 
-    private static ServerWorkScheduler self() {
+    private static NodeWorkScheduler self() {
         return LazyHolder.SINGLE;
     }
 
@@ -52,12 +52,12 @@ public final class ServerWorkScheduler {
     }
 
     private void doHandle() {
-        if (factory.isEmpty()) {
+        if (workSet.isEmpty()) {
             LOG.warn("worker empty");
             return;
         }
 
-        factory.play();
+        workSet.play();
     }
 
     public static Starter starter() {
@@ -69,16 +69,16 @@ public final class ServerWorkScheduler {
         private Starter() {
         }
 
-        public Starter add(ServerWork work) {
+        public Starter add(Work work) {
             Tools.requireNonNull(work, "work");
 
-            self().factory.add(work);
+            self().workSet.add(work);
             return this;
         }
 
         public void start() {
             if (STARTED.compareAndSet(false, true) == false) {
-                LOG.warn("ServerWorkScheduler already started, ignore duplicate start");
+                LOG.warn("NodeWorkScheduler already started, ignore duplicate start");
                 return;
             }
             self().doStart();

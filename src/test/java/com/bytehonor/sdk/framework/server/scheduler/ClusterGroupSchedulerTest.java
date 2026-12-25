@@ -6,9 +6,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
-import com.bytehonor.sdk.framework.server.scheduler.work.ClusterGroup;
-import com.bytehonor.sdk.framework.server.scheduler.work.ServerWork;
-import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
+import com.bytehonor.sdk.framework.server.scheduler.group.ClusterGroup;
+import com.bytehonor.sdk.framework.server.scheduler.work.Work;
+import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
 
 @Tag("slow")
 public class ClusterGroupSchedulerTest {
@@ -17,7 +17,7 @@ private static final Logger LOG = LoggerFactory.getLogger(ClusterGroupSchedulerT
     
     @Test
     public void test() {
-        ServerWork task = new ServerWork() {
+        Work task = new Work() {
 
             @Override
             public long intervals() {
@@ -43,7 +43,7 @@ private static final Logger LOG = LoggerFactory.getLogger(ClusterGroupSchedulerT
         group.add(task);
         
         String server = "test";
-        SpringWorkLocker locker = new SpringWorkLocker() {
+        ClusterGroupLocker locker = new ClusterGroupLocker() {
             
             @Override
             public boolean lock(String key, String value, long millis) {

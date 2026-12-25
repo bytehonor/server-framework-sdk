@@ -9,26 +9,26 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
-import com.bytehonor.sdk.framework.server.scheduler.plan.lock.SpringPlanLocker;
+import com.bytehonor.sdk.framework.server.scheduler.plan.lock.CronPlanLocker;
 
 /**
  * @author lijianqiang
  *
  */
-public class SpringPlanTask extends SafeTask {
+public class CronPlanDispatcher extends SafeTask {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SpringPlanTask.class);
+    private static final Logger LOG = LoggerFactory.getLogger(CronPlanDispatcher.class);
 
-    private final SpringPlanLocker locker;
+    private final CronPlanLocker locker;
 
-    private SpringPlanTask(SpringPlanLocker locker) {
+    private CronPlanDispatcher(CronPlanLocker locker) {
         this.locker = locker;
     }
 
-    public static SpringPlanTask of(SpringPlanLocker locker) {
+    public static CronPlanDispatcher of(CronPlanLocker locker) {
         Tools.requireNonNull(locker, "locker");
 
-        return new SpringPlanTask(locker);
+        return new CronPlanDispatcher(locker);
     }
 
     @Override
@@ -43,20 +43,20 @@ public class SpringPlanTask extends SafeTask {
         }
 
         // 列出允许计划
-        List<SpringPlan> plans = SpringPlanFactory.listPlanPlay();
+        List<CronPlan> plans = CronPlanRegistry.listPlanPlay();
         if (plans.isEmpty()) {
             LOG.debug("plans isEmpty");
             return;
         }
 
-        for (SpringPlan plan : plans) {
+        for (CronPlan plan : plans) {
             // 检查时间
             if (plan.accept(ldt) == false) {
                 continue;
             }
 
             // 执行
-            SpringPlanPoolExecutor.run(plan, ldt);
+            CronPlanPool.run(plan, ldt);
         }
     }
 

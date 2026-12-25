@@ -1,6 +1,6 @@
-package com.bytehonor.sdk.framework.server.scheduler.work.lock;
+package com.bytehonor.sdk.framework.server.scheduler.group.lock;
 
-public interface SpringWorkLocker {
+public interface ClusterGroupLocker {
 
     public boolean lock(String key, String value, long millis);
 

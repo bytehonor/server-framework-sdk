@@ -9,30 +9,30 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.ThreadPoolBuilder;
-import com.bytehonor.sdk.framework.server.scheduler.plan.cache.SpringPlanRecordCache;
+import com.bytehonor.sdk.framework.server.scheduler.plan.cache.CronPlanRunRecordCache;
 
 /**
  * 
  * @author lijianqiang
  *
  */
-public class SpringPlanPoolExecutor {
+public class CronPlanPool {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SpringPlanPoolExecutor.class);
+    private static final Logger LOG = LoggerFactory.getLogger(CronPlanPool.class);
 
     private static final String NAMED = "spring-plan-thread-";
 
     private final ExecutorService executor;
 
-    private SpringPlanPoolExecutor() {
+    private CronPlanPool() {
         this.executor = ThreadPoolBuilder.half(NAMED);
     }
 
     private static class LazyHolder {
-        private static SpringPlanPoolExecutor SINGLE = new SpringPlanPoolExecutor();
+        private static CronPlanPool SINGLE = new CronPlanPool();
     }
 
-    private static SpringPlanPoolExecutor self() {
+    private static CronPlanPool self() {
         return LazyHolder.SINGLE;
     }
 
@@ -40,7 +40,7 @@ public class SpringPlanPoolExecutor {
      * @param plan
      * @param ldt
      */
-    public static void run(SpringPlan plan, LocalDateTime ldt) {
+    public static void run(CronPlan plan, LocalDateTime ldt) {
         Tools.requireNonNull(plan, "plan");
         Tools.requireNonNull(ldt, "ldt");
 
@@ -51,7 +51,7 @@ public class SpringPlanPoolExecutor {
         add(plan.create(ldt));
 
         // 加入记录
-        SpringPlanRecordCache.add(name);
+        CronPlanRunRecordCache.add(name);
     }
 
     /**

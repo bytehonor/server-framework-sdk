@@ -7,13 +7,13 @@ import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 
-public final class SpringPlanRecordCache {
+public final class CronPlanRunRecordCache {
 
     private static final int CAPACITY = 4096;
 
     private final Cache<String, Long> cache;
 
-    private SpringPlanRecordCache() {
+    private CronPlanRunRecordCache() {
         cache = CacheBuilder.newBuilder().initialCapacity(CAPACITY) // 设置初始容量为100
                 .maximumSize(128 * CAPACITY) // 设置缓存的最大容量
                 .expireAfterWrite(Duration.ofDays(2L)) // 设置缓存在写入一分钟后失效
@@ -22,10 +22,10 @@ public final class SpringPlanRecordCache {
     }
 
     private static class LazyHolder {
-        private static SpringPlanRecordCache SINGLE = new SpringPlanRecordCache();
+        private static CronPlanRunRecordCache SINGLE = new CronPlanRunRecordCache();
     }
 
-    private static SpringPlanRecordCache self() {
+    private static CronPlanRunRecordCache self() {
         return LazyHolder.SINGLE;
     }
 

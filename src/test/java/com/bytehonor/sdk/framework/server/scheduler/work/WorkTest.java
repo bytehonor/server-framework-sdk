@@ -7,17 +7,17 @@ import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
-import com.bytehonor.sdk.framework.server.scheduler.ServerWorkScheduler;
+import com.bytehonor.sdk.framework.server.scheduler.NodeWorkScheduler;
 
 @Tag("slow")
-public class ServerWorkTest {
+public class WorkTest {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ServerWorkTest.class);
+    private static final Logger LOG = LoggerFactory.getLogger(WorkTest.class);
 
     @Test
     public void test() {
 
-        ServerWork work1 = new ServerWork() {
+        Work work1 = new Work() {
 
             @Override
             public long intervals() {
@@ -32,7 +32,7 @@ public class ServerWorkTest {
 
             }
         };
-        ServerWork work2 = new ServerWork() {
+        Work work2 = new Work() {
 
             @Override
             public long intervals() {
@@ -49,7 +49,7 @@ public class ServerWorkTest {
             }
         };
 
-        ServerWorkScheduler.starter().add(work1).add(work2).start();
+        NodeWorkScheduler.starter().add(work1).add(work2).start();
 
         Sleep.millis(TimeConstants.MINUTE * 20);
     }

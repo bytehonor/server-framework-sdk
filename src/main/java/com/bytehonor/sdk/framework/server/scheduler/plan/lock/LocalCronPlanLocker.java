@@ -4,11 +4,11 @@ import java.time.Duration;
 
 import com.bytehonor.sdk.framework.lang.cache.SpringLocker;
 
-public class CachePlanLocker extends SpringPlanLocker {
+public class LocalCronPlanLocker extends CronPlanLocker {
 
     private final SpringLocker locker;
     
-    public CachePlanLocker() {
+    public LocalCronPlanLocker() {
         this.locker = new SpringLocker(1024, Duration.ofMinutes(3L));
     }
     @Override

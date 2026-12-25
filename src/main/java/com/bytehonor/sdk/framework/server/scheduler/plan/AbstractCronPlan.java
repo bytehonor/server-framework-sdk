@@ -9,7 +9,7 @@ import com.bytehonor.sdk.framework.server.scheduler.plan.time.TimeGroupPrinter;
  * @author lijianqiang
  *
  */
-public abstract class AbstractSpringPlan implements SpringPlan {
+public abstract class AbstractCronPlan implements CronPlan {
 
     public abstract TimeGroup group();
 

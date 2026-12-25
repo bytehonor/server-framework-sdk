@@ -13,22 +13,22 @@ import com.bytehonor.sdk.framework.server.context.ServerContext;
  * @author lijianqiang
  *
  */
-public abstract class SpringPlanLocker {
+public abstract class CronPlanLocker {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SpringPlanLocker.class);
+    private static final Logger LOG = LoggerFactory.getLogger(CronPlanLocker.class);
 
-    private static final String CLAZZ = SpringPlanLocker.class.getSimpleName();
+    private static final String CLAZZ = CronPlanLocker.class.getSimpleName();
 
     private final String name;
 
-    public SpringPlanLocker() {
+    public CronPlanLocker() {
         this.name = name();
     }
 
     public final boolean accept(LocalDateTime ldt) {
         Tools.requireNonNull(ldt, "ldt");
 
-        String key = SpringPlanKeygen.make(name, ldt);
+        String key = CronPlanLockKeys.make(name, ldt);
         if (lock(key) == false) {
             return false;
         }

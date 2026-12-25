@@ -1,4 +1,4 @@
-package com.bytehonor.sdk.framework.server.scheduler.work;
+package com.bytehonor.sdk.framework.server.scheduler.group;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,14 +11,15 @@ import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
-import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
+import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
+import com.bytehonor.sdk.framework.server.scheduler.work.Work;
 
 /**
  * 集群组租约测试：覆盖重启接管、被抢后停止本地 works 并允许重新竞争、key 过期占回、占回竞态。
  */
-public class ClusterGroupFactoryTest {
+public class ClusterGroupManagerTest {
 
-    private static class FakeLocker implements SpringWorkLocker {
+    private static class FakeLocker implements ClusterGroupLocker {
 
         final Map<String, String> keys = new ConcurrentHashMap<String, String>();
 
@@ -51,7 +52,7 @@ public class ClusterGroupFactoryTest {
         }
     }
 
-    private static class CountingWork extends ServerWork {
+    private static class CountingWork extends Work {
 
         final AtomicInteger runs = new AtomicInteger(0);
 
@@ -66,7 +67,7 @@ public class ClusterGroupFactoryTest {
         }
     }
 
-    private static ClusterGroup group(String subject, ServerWork work) {
+    private static ClusterGroup group(String subject, Work work) {
         ClusterGroup group = new ClusterGroup() {
 
             @Override
@@ -89,7 +90,7 @@ public class ClusterGroupFactoryTest {
         assertTrue(condition.getAsBoolean(), "condition not satisfied in " + timeoutMillis + "ms");
     }
 
-    private static void stopQuietly(ClusterGroupFactory factory) {
+    private static void stopQuietly(ClusterGroupManager factory) {
         String current = factory.currentSubject();
         if (current.isEmpty() == false) {
             factory.release(current);
@@ -109,7 +110,7 @@ public class ClusterGroupFactoryTest {
         // 模拟同节点重启：Redis 中仍是本节点 id，TTL 未过期
         locker.keys.put("subject-1", "server-a");
         CountingWork work = new CountingWork();
-        ClusterGroupFactory factory = new ClusterGroupFactory(2000L);
+        ClusterGroupManager factory = new ClusterGroupManager(2000L);
         factory.add(group("subject-1", work));
         factory.init("server-a", locker);
         try {
@@ -127,7 +128,7 @@ public class ClusterGroupFactoryTest {
     public void lostLeaseShouldStopLocalWorksAndAllowReacquire() throws Exception {
         FakeLocker locker = new FakeLocker();
         CountingWork work = new CountingWork();
-        ClusterGroupFactory factory = new ClusterGroupFactory(2000L);
+        ClusterGroupManager factory = new ClusterGroupManager(2000L);
         factory.add(group("subject-1", work));
         factory.init("server-a", locker);
         try {
@@ -156,7 +157,7 @@ public class ClusterGroupFactoryTest {
     public void expiredLeaseWithoutOtherOwnerShouldBeReacquiredWithoutStoppingWorks() throws Exception {
         FakeLocker locker = new FakeLocker();
         CountingWork work = new CountingWork();
-        ClusterGroupFactory factory = new ClusterGroupFactory(2000L);
+        ClusterGroupManager factory = new ClusterGroupManager(2000L);
         factory.add(group("subject-1", work));
         factory.init("server-a", locker);
         try {
@@ -180,7 +181,7 @@ public class ClusterGroupFactoryTest {
     public void stolenDuringReclaimShouldReleaseLocalWorks() throws Exception {
         FakeLocker locker = new FakeLocker();
         CountingWork work = new CountingWork();
-        ClusterGroupFactory factory = new ClusterGroupFactory(2000L);
+        ClusterGroupManager factory = new ClusterGroupManager(2000L);
         factory.add(group("subject-1", work));
         factory.init("server-a", locker);
         try {
