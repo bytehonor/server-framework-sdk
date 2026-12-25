@@ -12,8 +12,22 @@ import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
 
 /**
- * 集群模式，一个server独占一个group
- * 
+ * 集群模式，一个server独占一个group。
+ * <p>
+ * 设计约束：一个节点同时只持有一个 group；部署节点数 >= group 数，节点数等于 group 数时
+ * 单节点宕机其 group 无人接管属预期（扩容出空闲节点后由其竞争接管）。
+ * </p>
+ * <p>
+ * 租约语义：
+ * </p>
+ * <ul>
+ * <li>获取：优先 {@code lock} 抢占；抢占失败但 Redis 中仍是本节点 id（同节点重启遗留租约）时直接接管并续约；</li>
+ * <li>续约：{@code which == server} 时续约；{@code which == null}（key 过期但未被别人拿走）时当场
+ * {@code lock} 原子占回，不停止 works；</li>
+ * <li>失锁：{@code which} 为其他节点（或占回失败）时停止本地已调度的 works、清空 {@code subject}，
+ * 下一轮 tick 自由竞争，避免与新持有者重复执行。</li>
+ * </ul>
+ *
  * @author lijianqiang
  *
  */
@@ -82,13 +96,20 @@ public final class ClusterGroupFactory {
         }
 
         for (ClusterGroup group : groups) {
-            if (locker.lock(group.subject(), server, locks) == false) {
-                continue;
+            String candidate = group.subject();
+            if (locker.lock(candidate, server, locks)) {
+                // 只启动一次
+                gotThenStart(group);
+                break;
             }
 
-            // 只启动一次
-            gotThenStart(group);
-            break;
+            // 抢占失败但租约仍是本节点 id：同节点重启后 Redis 未过期的遗留租约，直接接管并续约，避免等 TTL 过期
+            if (Tools.equals(locker.which(candidate), server)) {
+                LOG.info("reuse owned subject:{}, server:{}", candidate, server);
+                gotThenStart(group);
+                locker.expireAt(candidate, System.currentTimeMillis() + locks);
+                break;
+            }
         }
     }
 
@@ -99,17 +120,32 @@ public final class ClusterGroupFactory {
     }
 
     private void keepAlive() {
-        if (StringKit.isEmpty(subject)) {
+        String current = subject;
+        if (StringKit.isEmpty(current)) {
             LOG.debug("server:{} keepAlive end, subject empty", server);
             return;
         }
 
-        String which = locker.which(subject);
-        boolean success = Tools.equals(which, server);
-        LOG.info("server:{} keepAlive success:{}, subject:{}", server, success, subject);
-        if (success) {
-            locker.expireAt(subject, System.currentTimeMillis() + locks);
+        String which = locker.which(current);
+        if (Tools.equals(which, server)) {
+            LOG.info("server:{} keepAlive success:{}, subject:{}", server, true, current);
+            locker.expireAt(current, System.currentTimeMillis() + locks);
+            return;
         }
+
+        if (StringKit.isEmpty(which)) {
+            // key 恰好过期（Redis 重启/过期/续约静默失败且未被其他节点拿走）：当场原子占回，不停止 works
+            if (locker.lock(current, server, locks)) {
+                LOG.warn("server:{} keepAlive reacquire expired subject:{}", server, current);
+                return;
+            }
+            // 占回失败说明检查与抢锁之间已被其他节点抢走
+            which = locker.which(current);
+        }
+
+        // 已被其他节点持有：停止本地 works、清空 subject，下一轮 tick 自由竞争
+        LOG.warn("server:{} lost subject:{}, which:{}, stop local works", server, current, which);
+        release(current);
     }
 
     private void checkIdle() {
@@ -122,6 +158,34 @@ public final class ClusterGroupFactory {
                 LOG.warn("server:{} checkIdle subject:{} no worker", server, group.subject());
             }
         }
+    }
+
+    /**
+     * 停止本地 group 的 works 并清空 subject。
+     *
+     * @param current 当前持有的 subject
+     */
+    void release(String current) {
+        subject = "";
+        for (ClusterGroup group : groups) {
+            if (current.equals(group.subject()) == false) {
+                continue;
+            }
+            try {
+                group.stop();
+            } catch (Exception e) {
+                LOG.error("stop group error, subject:{}", current, e);
+            }
+        }
+    }
+
+    /**
+     * 当前持有的 group 主题；未持有时为空串（测试/观测用）。
+     *
+     * @return 当前 subject
+     */
+    String currentSubject() {
+        return subject;
     }
 
     public boolean isEmpty() {

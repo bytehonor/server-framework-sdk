@@ -41,4 +41,11 @@ public abstract class ClusterGroup {
     public final void start() {
         this.factory.play();
     }
+
+    /**
+     * 停止当前分组内已调度的全部任务（失去集群租约时调用）。
+     */
+    public final void stop() {
+        this.factory.stop();
+    }
 }

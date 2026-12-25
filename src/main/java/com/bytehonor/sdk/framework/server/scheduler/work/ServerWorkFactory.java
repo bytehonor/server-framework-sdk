@@ -2,6 +2,7 @@ package com.bytehonor.sdk.framework.server.scheduler.work;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ScheduledFuture;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,8 +20,11 @@ public final class ServerWorkFactory {
 
     private final List<ServerWork> works;
 
+    private final List<ScheduledFuture<?>> futures;
+
     public ServerWorkFactory() {
         this.works = new ArrayList<ServerWork>();
+        this.futures = new ArrayList<ScheduledFuture<?>>();
     }
 
     /**
@@ -55,16 +59,31 @@ public final class ServerWorkFactory {
     }
 
     /**
-     * 启动全部已注册任务。
+     * 启动全部已注册任务。先取消旧句柄再重新调度，单个任务失败不影响其余任务。
      */
-    public void play() {
-        try {
-            LOG.info("play works:{}", works.size());
-            for (ServerWork work : works) {
-                work.schedule();
+    public synchronized void play() {
+        stop();
+        LOG.info("play works:{}", works.size());
+        for (ServerWork work : works) {
+            try {
+                futures.add(work.schedule());
+            } catch (Exception e) {
+                LOG.error("play error, work:{}", work.getClass().getSimpleName(), e);
             }
-        } catch (Exception e) {
-            LOG.error("play error", e);
         }
+    }
+
+    /**
+     * 取消全部已调度的周期任务；已在执行中的一次任务会执行完再结束（cancel(false) 不中断线程）。
+     */
+    public synchronized void stop() {
+        for (ScheduledFuture<?> future : futures) {
+            try {
+                future.cancel(false);
+            } catch (Exception e) {
+                LOG.warn("cancel work future error", e);
+            }
+        }
+        futures.clear();
     }
 }

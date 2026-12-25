@@ -1,5 +1,7 @@
 package com.bytehonor.sdk.framework.server.scheduler.work;
 
+import java.util.concurrent.ScheduledFuture;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,16 +29,17 @@ public abstract class ServerWork extends SafeTask {
 
     /**
      * 根据 {@link #intervals()} 的返回值注册调度任务。
+     *
+     * @return 调度句柄，可用于取消周期任务
      */
-    public final void schedule() {
+    public final ScheduledFuture<?> schedule() {
         long intervals = intervals();
         LOG.info("start {}, intervals:{}", thisName(), intervals);
 
         if (intervals < 1L) {
-            ScheduleTaskPoolExecutor.schedule(this, 100L);
-        } else {
-            ScheduleTaskPoolExecutor.schedule(this, 100L, intervals);
+            return ScheduleTaskPoolExecutor.schedule(this, 100L);
         }
+        return ScheduleTaskPoolExecutor.schedule(this, 100L, intervals);
     }
 
     private String thisName() {

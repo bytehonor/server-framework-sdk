@@ -12,7 +12,7 @@
 | 2 | `ServerContext.env` 未赋值导致 `SpringServer.property()` 必 NPE | 只补一行赋值，其余加固拆开 | **已解决**：`init` 补 `self().env = env;` |
 | 3 | 响应包装与异常映射（类级注解、String 返回、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 已解决：3A、3B、3C、3D、3F 按 3.4 实施；3E 搁置；ServerBeautify 线已按 3.5 清理 |
 | 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | 待讨论 |
-| 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 待讨论 |
+| 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 讨论中：5.1 已实施；5.2/5.6 P1，5.3/5.4 P2，5.5/5.7 P3 待讨论 |
 | 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | 待讨论 |
 | 7 | 打包与测试：库内 `application.properties`、依赖边界、Feign 死配置、长睡眠测试 | 低风险，可先做测试 Tag | 部分解决：测试 Tag 已做 |
 
@@ -177,17 +177,53 @@
 
 ---
 
-## 5. 调度器（逐项拆分）
+## 5. 调度器（逐项拆分，prod 正在运行）
 
-- **5.1 集群租约失锁不恢复**：`ClusterGroupFactory.keepAlive()` 发现 `which(subject) != server` 只记日志，不清 `subject`、不停止已调度的 `ServerWork`，也不允许重新竞争 → 旧节点继续执行、新持有者同时执行。使用 `ClusterGroupScheduler` 的只有 `crypto-bridge-server`（1 处）。
-- **5.2 `ServerWork` 占用公共定时池**：`ServerWork` 直接 `scheduleAtFixedRate` 到 `ScheduleTaskPoolExecutor`（线程数=CPU 核数），与每分钟的 `SpringPlanTask`、`ClusterGroupScheduler` tick 共用线程；阻塞型 work 可能拖住计划 tick。且 `SpringPlanTask` 用执行时的 `LocalDateTime.now()` 匹配，延迟跨分钟会漏掉该分钟的计划。使用 `ServerWorkScheduler` 的 9 个 server。
-- **5.3 `SpringPlanPoolExecutor` / `SpringPlanTask`**：无界队列、无同计划防重入（手动 `run` 与 tick 可并发）、执行记录在提交时写入（失败也显示已执行）、单个计划异常会中断同批后续计划。使用 `SpringPlanScheduler` 的 14 个 server。
-- **5.4 `SpringPlanFactory`**：以类简单名作 key，同名不同类静默覆盖；`required()` 用 `NPE(message=name)`。
-- **5.5 本地锁竞态**：`CachePlanLocker` 使用 `lang-framework-sdk` 的 `SpringLocker.lock()`（`getIfPresent` 后再 `put`，非原子）。多节点部署的服务均传入 Redis 锁实现；仅 `health-monitor-server` 使用 `SpringPlanScheduler.start()` 默认本地锁（需确认是否单节点部署）。
-- **5.6 调度管理端点**：`SpringServerAutoConfiguration` 无条件注册 `SchedulerController`（`/actuator/scheduler/plans|detail|pause|play|run|print/{name}`），状态变更使用 GET、无鉴权；仓库内未搜到 `/actuator/scheduler` 的调用方（可能有运维手工脚本）。`ExampleController` 同样无条件注册。
-- **5.7 `TimeGroup`**：`day` 与 `week` 同时配置是 AND（标准 cron 是 OR）；`day=31` 在 2 月静默不触发；`minutes/hours/days/weeks` 构建期不校验、到 `done()` 才报错；`getCrons()` 返回内部可变列表。`TimeCronBuilder` 与 `TimeGroupBuilder` 能力重复（server 项目全部使用 `TimeGroupBuilder`，`TimeCronBuilder` 仅在 SDK 测试出现）。
+**优先级总览（按“现网影响 × 触发概率 × 修复风险”排序）**
 
-**待确认：** 每一项是否改、以及改动方式；5.1/5.2/5.3 影响面明确但需要分别评审；5.6 要确认是否有运维脚本调用再决定改 POST / 加开关。
+| 优先级 | 项 | 摘要 | 使用/影响面 |
+| --- | --- | --- | --- |
+| **P0** | 5.1 | 集群租约失锁后旧节点不停止、新节点接管 → work 重复执行且旧节点不会自愈 | `crypto-bridge-server`（3 个 group / 10 个 ServerWork） |
+| **P1** | 5.2 | `ServerWork` 阻塞公共定时池，计划 tick 延迟跨分钟会漏执行 | 9 个 server 使用 `ServerWorkScheduler`；与 14 个使用 Plan 的服务共用 `ScheduleTaskPoolExecutor` |
+| **P1（安全，先确认）** | 5.6 | 调度管理端点默认暴露、GET 改状态、无鉴权 | 所有 server 自动注册；仓库内未搜到调用方，需确认运维脚本/网关暴露 |
+| **P2** | 5.3 | Plan 执行池无防重入、单 plan 异常中断同批 tick、记录在提交时写入、无界队列 | 14 个 server 使用 `SpringPlanScheduler` |
+| **P2** | 5.4 | Plan 以简单类名作 key、`required()` 抛 NPE | 全量；已核对当前 14 个有 plan 的 server 无同名 plan |
+| **P3** | 5.5 | 本地锁非原子；默认本地锁仅在 1 个服务使用 | 仅 `health-monitor-server`（默认本地锁，1 个 plan）；其余 13 个均传 Redis 锁 |
+| **P3** | 5.7 | TimeGroup 语义/校验/可变视图，`TimeCronBuilder` 重复 API | 当前无服务同时配 day+week；day 取值为 2/11/12/22；`TimeCronBuilder` 无服务使用 |
+
+**逐项明细：**
+
+- **5.1（P0）集群租约失锁不恢复**：`ClusterGroupFactory.keepAlive()` 发现 `which(subject) != server` 只记日志，不清 `subject`、不停止已调度的 `ServerWork`，也不允许重新竞争 → 旧节点继续执行、新持有者同时执行且旧节点永不自愈。使用 `ClusterGroupScheduler` 的只有 `crypto-bridge-server`（Binance/OKX/Cex 3 个 group，共 10 个 `ServerWork`）。触发场景：Redis 重启/闪断丢 key、续约失败（GC/网络抖动）、多节点滚动期间。另：租约 TTL=2 分钟、续约周期=1 分钟，节点宕机后最多 2 分钟才被接管，需确认交易/资产类任务能否接受。
+
+  **5.1 讨论记录（2026-12-25）：**
+
+  - 三种调度模式定位确认：a) **plan**：集群内随机一个节点执行某项工作（`SpringPlanScheduler` + RedisPlanLocker）；b) **单机任务**：集群每个节点都执行（`ServerWorkScheduler`，无集群互斥）；c) **集群组任务**：每个节点竞争一个 group，持有期间持续执行（`ClusterGroupScheduler`）。
+  - 节点标识：`ClusterGroupScheduler.starter(SpringServer.id(), ...)`，`id = spring.application.name + "-" + 实际端口`；crypto-bridge `shell/start.sh` 按机器分配不同端口（server001→45010、server005→45050…），因此同服务不同节点 id 唯一，同机器同端口重启后 id 不变。
+  - 线上 `crypto-bridge-server`：**3 个节点 / 3 个 group**（此前 4 个节点时有 1 个空闲节点）；用户确认“失锁后等下一轮自由竞争，部署快时原节点继续持有，4 节点启动慢被抢走属正常”。
+  - 现状问题细化：
+    1. `findWork()` 仅调用 `lock()`（`setIfAbsent`），key 未过期必失败。同 id 节点重启后即使 Redis 中仍是自己的 id，也要等 TTL 过期后的下一次 tick 才能重新拿到 group（等待约 1~2 分钟，期间该 group 的 works 不执行），“操作快时原服务继续持有”目前并无无缝接管。
+    2. `keepAlive()` 发现 `which != server` 只记日志，不停止 works、不清 `subject`，旧节点永久继续执行且不再参与竞争 → 与新持有者重复执行。
+    3. 若 key 恰好过期（`which == null`）但无其他节点持有，当前 `keepAlive` 不会重新续约；若简单实现为“失锁即停止”，会误伤本节点（可立即 `lock` 占回，无需停 works）。
+    4. **3 节点 / 3 group 没有空闲节点**：每个节点 `subject` 非空后 `findWork` 直接 return，任一节点宕机后其 group 无人接管（4 节点时的空闲节点才会接管）。
+  - 拟议语义（待确认）：
+    - `findWork`：`lock` 失败时若 `which(key) == server` → 视为本节点重启遗留租约，直接接管（设 subject、start works、续约），实现快速重启无缝续持。
+    - `keepAlive`：`which == server` → 续约；`which == null` → 当场 `lock` 重新占回并续约（不停止 works）；`which` 为其他节点 → 停止本地 works（`cancel(false)`，在途一次执行完）、清空 `subject`，下一轮 tick 自由竞争。
+    - **设计约束（用户确认）**：一个节点只能持有一个 group；部署节点数必然 `>= group 数`（当前为省成本，节点数 `== group 数`）。因此不引入单节点多 group；节点数等于 group 数时单节点宕机其 group 无人接管属预期，需要备用接管时通过扩容节点数 `> group 数` 实现（空闲节点 `subject` 为空，会在 TTL 过期后竞争接管）。
+    - 补充说明（`which == null` 是否可能）：`keepAlive()` 只在本地 `subject` 非空时执行，本地持有不变式成立；但 Redis 侧不保证 key 一定存在，`which(subject)` 可能返回 `null`：① Redis 重启/主从切换丢 key、驱逐或人工删除；② tick 延迟（公共调度池线程被 work 占满、长 GC、容器暂停）或上次续约失败导致 TTL 过期（TTL=2min、续约周期=1min）；③ `expireAt` 为 void，key 恰在 `which` 与 `expireAt` 之间过期时续约静默失败，下一 tick 即读到 null；④ 应用与 Redis 时钟偏差会让绝对时间 `expireAt(now+locks)` 实际 TTL 变短。因此 `which == null` 是真实可达分支：先尝试 `lock` 原子占回，成功则继续持有（不停止 works，仅告警），失败则说明检查与抢锁之间已被其他节点抢走，按失锁处理（停止本地 works、清空 subject）。
+  - **已实施（2026-12-25）**：
+    - `ServerWork.schedule()` 返回 `ScheduledFuture<?>`；`ServerWorkFactory` 记录调度句柄并新增 `stop()`（`cancel(false)`，在途一次执行完），`play()` 先停旧句柄再调度且单 work 失败不影响其余；`ClusterGroup.stop()` 委托取消。
+    - `ClusterGroupFactory.findWork()`：`lock` 失败且 `which == server` 时接管重启遗留租约并 `expireAt` 续约。
+    - `ClusterGroupFactory.keepAlive()`：`which == server` 续约；`which == null` 先尝试 `lock` 原子占回（成功不停止 works）；其余情况（其他节点持有或占回失败）调用 `release`：停止本地 works、清空 `subject`，下一轮 tick 自由竞争。
+    - 单测 `ClusterGroupFactoryTest` 覆盖 4 个分支：重启接管、被抢后停 works 并可重新竞争、key 过期占回不断流、判空后被抢走则释放。
+    - 本轮未做（后续可选加固）：`which` 与 `expireAt` 非原子的极小概率竞态（需改 `SpringWorkLocker.expireAt` 返回结果或 Lua 脚本）。
+- **5.2（P1）`ServerWork` 占用公共定时池**：`ServerWork` 直接 `scheduleAtFixedRate` 到 `ScheduleTaskPoolExecutor`（线程数=CPU 核数），与每分钟的 `SpringPlanTask`、`ClusterGroupScheduler` tick 共用线程；阻塞型 work（HTTP/DB）可能拖住计划 tick。`SpringPlanTask` 用执行时的 `LocalDateTime.now()` 匹配，延迟跨分钟会直接跳过该分钟计划。使用 `ServerWorkScheduler` 的 9 个 server（work 最多的是 `crypto-bridge-server` 10 个）；14 个使用 `SpringPlanScheduler` 的服务（`media-monitor-server` 24 个 plan、`stock-source-server` 19 个、`user-center-server` 12 个、`chain-monitor-server` 11 个等）都受影响。
+- **5.3（P2）`SpringPlanPoolExecutor` / `SpringPlanTask`**：无界队列；无同计划防重入（计划执行超过 1 分钟时下一分钟 tick 重叠，手动 `run` 与 tick 可并发）；单个 `plan.create()` 异常会中断同批后续计划；执行记录在提交时写入（失败也显示已执行）；无优雅关闭。
+- **5.4（P2）`SpringPlanFactory`**：以类简单名作 key，同名不同类静默覆盖（当前各服务未发现同名 plan，属防呆）；`required()` 用 `NPE(message=name)`，管理接口传未知名称时提示不明确（3D 改动后 NPE 会变成 101 SYSTEM_ERROR）。
+- **5.5（P3）本地锁竞态/默认本地锁**：`CachePlanLocker` 使用 `lang-framework-sdk` 的 `SpringLocker.lock()`（`getIfPresent` 后再 `put`，非原子），但 `SpringPlanTask` 是单线程每分钟调用一次，进程内并发实际不触发；仅 `health-monitor-server` 使用 `SpringPlanScheduler.start()` 默认本地锁（需确认是否单节点部署），其余 13 个服务均传 Redis 锁实现。
+- **5.6（P1，安全，先确认）调度管理端点**：`SpringServerAutoConfiguration` 无条件注册 `SchedulerController`（`/actuator/scheduler/plans|detail|pause|play|run|print/{name}`），状态变更使用 GET、无鉴权；`run` 不走集群锁与暂停标记；`ExampleController` 同样无条件注册。仓库内未搜到 `/actuator/scheduler` 的调用方，需确认是否有运维手工脚本、以及经由网关是否对外可达。
+- **5.7（P3）`TimeGroup`**：`day` 与 `week` 同时配置是 AND（标准 cron 是 OR）；`day=31` 在 2 月静默不触发；`minutes/hours/days/weeks` 构建期不校验、到 `done()` 才报错；`getCrons()` 返回内部可变列表；`TimeCronBuilder` 与 `TimeGroupBuilder` 能力重复（server 全部使用 `TimeGroupBuilder`）。已核对现网配置：无服务同时配 day+week，day 取值 2/11/12/22，未触发缺陷。
+
+**建议讨论与推进顺序：** 5.1（先定失锁后行为与接管时长）→ 5.2（独立执行池 + 防重入）→ 5.6（先确认运维/网关情况再决定开关与 POST）→ 5.3/5.4 → 5.5/5.7。调度改动涉及线程与时序，每项单独评审、单独发布，并优先在 `crypto-bridge-server` 等有集群 work 的服务验证。
 
 ---
 
