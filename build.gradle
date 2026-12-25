@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.bytehonor.sdk'
-version = '2.7.1'
+version = '2.7.2'
 
 java {
     toolchain {
@@ -65,4 +65,5 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.compilerArgs.add('-parameters')
 }

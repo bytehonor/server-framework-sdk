@@ -35,34 +35,34 @@ public class SchedulerController {
     }
 
     @GetMapping("/detail/{name}")
-    public CronPlanStatus detail(@PathVariable String name) {
+    public CronPlanStatus detail(@PathVariable("name") String name) {
         LOG.info("detail name:{}", name);
         return CronPlanScheduler.detail(name);
     }
 
     @GetMapping("/pause/{name}")
-    public DataString pause(@PathVariable String name) {
+    public DataString pause(@PathVariable("name") String name) {
         LOG.info("pause name:{}", name);
         CronPlanScheduler.pause(name);
         return DataString.of(ServerContext.self().getId());
     }
 
     @GetMapping("/play/{name}")
-    public DataString play(@PathVariable String name) {
+    public DataString play(@PathVariable("name") String name) {
         LOG.info("play name:{}", name);
         CronPlanScheduler.play(name);
         return DataString.of(ServerContext.self().getId());
     }
 
     @GetMapping("/run/{name}")
-    public DataString run(@PathVariable String name) {
+    public DataString run(@PathVariable("name") String name) {
         LOG.info("run name:{}", name);
         CronPlanScheduler.run(name);
         return DataString.of(ServerContext.self().getId());
     }
 
     @GetMapping("/print/{name}")
-    public DataString print(@PathVariable String name) {
+    public DataString print(@PathVariable("name") String name) {
         LOG.info("print name:{}", name);
         CronPlanScheduler.print(name);
         return DataString.of(ServerContext.self().getId());
