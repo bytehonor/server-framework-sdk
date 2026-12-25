@@ -46,11 +46,28 @@ public class RequestPagerTest {
     }
 
     @Test
-    public void pagerShouldKeepLargeLimitWhenNotUsingLimitFacade() {
-        // pager() 不做截断，由调用方决定；截断只发生在 limit() 这一档
+    public void pagerShouldClampLargeLimitToMaxTop() {
         MockHttpServletRequest request = request("limit", "5000");
 
-        assertEquals(5000, RequestPager.pager(request).getLimit());
+        assertEquals(PageLimits.LIMIT_MAX_TOP, RequestPager.pager(request).getLimit());
+    }
+
+    @Test
+    public void pagerShouldRejectMinusOneUnlimitedMarker() {
+        // -1 在 QueryPager 内部表示“不限条数”，HTTP 参数必须回退默认值而不是透传为 LIMIT_NON
+        MockHttpServletRequest request = request("limit", "-1");
+
+        QueryPager pager = RequestPager.pager(request);
+
+        assertEquals(PageLimits.LIMIT_DEF, pager.getLimit());
+        assertEquals(false, pager.unlimited());
+    }
+
+    @Test
+    public void pagerShouldFallbackWhenLimitIsNonPositive() {
+        assertEquals(PageLimits.LIMIT_DEF, RequestPager.pager(request("limit", "0")).getLimit());
+        assertEquals(PageLimits.LIMIT_DEF, RequestPager.pager(request("limit", "-50")).getLimit());
+        assertEquals(PageLimits.LIMIT_DEF, RequestPager.pager(request("limit", "abc")).getLimit());
     }
 
     @Test
@@ -58,6 +75,11 @@ public class RequestPagerTest {
         MockHttpServletRequest request = request("limit", "5000");
 
         assertEquals(PageLimits.LIMIT_MAX_TOP, RequestPager.limit(request));
+    }
+
+    @Test
+    public void limitShouldNeverReturnMinusOne() {
+        assertEquals(PageLimits.LIMIT_DEF, RequestPager.limit(request("limit", "-1")));
     }
 
     @Test

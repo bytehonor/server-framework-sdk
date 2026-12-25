@@ -1,5 +1,6 @@
 package com.bytehonor.sdk.framework.server.scheduler.work;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +10,7 @@ import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.ScheduleTaskPoolExecutor;
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
 
+@Tag("slow")
 public class ScheduleTaskPoolExecutorTest {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScheduleTaskPoolExecutorTest.class);

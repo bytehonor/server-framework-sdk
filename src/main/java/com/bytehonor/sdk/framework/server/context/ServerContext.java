@@ -60,6 +60,7 @@ public final class ServerContext {
         self().port = port;
         self().id = id;
         self().ip = ip;
+        self().env = env;
     }
 
     /**

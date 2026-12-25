@@ -1,5 +1,6 @@
 package com.bytehonor.sdk.framework.server.pool;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -7,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.lang.thread.SpringTaskPoolExecutor;
 
+@Tag("slow")
 public class SpringTaskPoolExecutorTest {
 
     private static final Logger LOG = LoggerFactory.getLogger(SpringTaskPoolExecutorTest.class);

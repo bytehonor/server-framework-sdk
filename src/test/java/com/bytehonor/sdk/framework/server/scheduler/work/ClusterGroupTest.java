@@ -3,6 +3,7 @@ package com.bytehonor.sdk.framework.server.scheduler.work;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +13,7 @@ import com.bytehonor.sdk.framework.lang.thread.Sleep;
 import com.bytehonor.sdk.framework.server.scheduler.work.lock.SpringWorkLocker;
 
 
+@Tag("slow")
 public class ClusterGroupTest {
 
     private static final Logger LOG = LoggerFactory.getLogger(ClusterGroupTest.class);

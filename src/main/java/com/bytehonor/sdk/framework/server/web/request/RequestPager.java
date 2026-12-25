@@ -17,8 +17,12 @@ import jakarta.servlet.http.HttpServletRequest;
  * 因此 {@code RequestParser.and(...)} 与 {@code QueryCondition.and()} 造出的条件默认相反。
  * </p>
  * <p>
- * page 与 offset 同时存在时，offset 覆盖 page。本类不做条数上限裁剪，上限由 SQL 渲染层兜底；
- * 需要「不超过 {@link PageLimits#LIMIT_MAX_TOP}」的业务，自行调用 {@code Math.min}。
+ * page 与 offset 同时存在时，offset 覆盖 page。
+ * </p>
+ * <p>
+ * <b>HTTP 参数不允许“不限条数”</b>：{@code limit} 归一化到 {@code [1, PageLimits.LIMIT_MAX_TOP]}，
+ * 非正数（含 {@link PageLimits#LIMIT_NON} 即 -1）回退为默认值 {@link PageLimits#LIMIT_DEF}，
+ * 超过上限截断为 {@link PageLimits#LIMIT_MAX_TOP}。全量查询只供内部使用（{@code QueryCondition.all()}）。
  * </p>
  *
  * @author lijianqiang
@@ -37,18 +41,13 @@ public final class RequestPager {
     }
 
     /**
-     * 只取每页条数，并按 {@link PageLimits#LIMIT_MAX_TOP} 截断。
-     * <p>
-     * 与 {@link #pager(jakarta.servlet.http.HttpServletRequest)} 的区别：本方法对上限做截断，
-     * 用于「批量拉取时防止一次拉太多」的场景；{@code pager()} 不做截断，由调用方自行决定。
-     * </p>
+     * 只取每页条数，并归一化到 {@code [1, PageLimits.LIMIT_MAX_TOP]}。
      *
      * @param request 请求
      * @return 每页条数，不超过硬上限
      */
     public static int limit(HttpServletRequest request) {
-        int limit = pager(request).getLimit();
-        return limit > PageLimits.LIMIT_MAX_TOP ? PageLimits.LIMIT_MAX_TOP : limit;
+        return normalizeLimit(pager(request).getLimit());
     }
 
     /**
@@ -73,6 +72,7 @@ public final class RequestPager {
         if (map.has(HttpConstants.LIMIT_KEY)) {
             limit = IntegerKit.optional(map.get(HttpConstants.LIMIT_KEY), PageLimits.LIMIT_DEF);
         }
+        limit = normalizeLimit(limit);
 
         int offset = PageLimits.OFFSET_DEF;
         if (map.has(HttpConstants.PAGE_KEY)) {
@@ -88,5 +88,13 @@ public final class RequestPager {
             counted = BooleanKit.optional(map.get(HttpConstants.COUNT_KEY), false);
         }
         return QueryPager.of(counted, offset, limit);
+    }
+
+    private static int normalizeLimit(int limit) {
+        // 非正数（含表示“不限条数”的 LIMIT_NON=-1）一律回退默认值，HTTP 层不允许不限条数
+        if (limit < 1) {
+            return PageLimits.LIMIT_DEF;
+        }
+        return limit > PageLimits.LIMIT_MAX_TOP ? PageLimits.LIMIT_MAX_TOP : limit;
     }
 }
