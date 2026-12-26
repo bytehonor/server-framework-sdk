@@ -2,8 +2,6 @@ package com.bytehonor.sdk.framework.server.web.selector;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointAutoConfiguration;
-import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -26,7 +24,6 @@ import jakarta.servlet.Servlet;
 @Configuration
 @ConditionalOnWebApplication
 @ConditionalOnClass({ Servlet.class, DispatcherServlet.class })
-@AutoConfigureAfter(WebEndpointAutoConfiguration.class)
 public class SpringServerAutoConfiguration {
 
     private static final Logger LOG = LoggerFactory.getLogger(SpringServerAutoConfiguration.class);

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.bytehonor.sdk'
-version = '2.7.3'
+version = '2.7.4'
 
 java {
     toolchain {
@@ -18,20 +18,22 @@ repositories {
     maven { url = uri("https://maven.huajietaojin.cn/repository/bytehonor/") }
 }
 
+// 供给服务端 /actuator/health（Spring Boot 4 已拆分为独立模块），Consul 健康检查依赖，仅运行期需要
+// jakarta 仅编译期需要，运行期由宿主容器（Tomcat 内嵌 servlet）提供，避免与 tomcat-embed-core 的 jakarta.servlet 类重复
 dependencies {
     api 'com.bytehonor.sdk:lang-framework-sdk:0.11.0'
     api 'com.bytehonor.sdk:applet-concept-sdk:0.1.10'
     implementation 'io.github.openfeign:feign-core:13.17'
+    compileOnly 'jakarta.servlet:jakarta.servlet-api:6.1.0'
     implementation 'org.springframework:spring-webmvc:7.1.1'
-    implementation 'org.apache.tomcat.embed:tomcat-embed-core:11.0.27'
-    implementation 'org.springframework.boot:spring-boot-actuator:4.2.1'
-    implementation 'org.springframework.boot:spring-boot-actuator-autoconfigure:4.2.1'
-    implementation 'org.springframework.boot:spring-boot-health:4.2.1'
+    implementation 'org.springframework.boot:spring-boot:4.2.1'
     implementation 'org.springframework.boot:spring-boot-autoconfigure:4.2.1'
-    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor:4.2.1'
+    runtimeOnly 'org.springframework.boot:spring-boot-actuator-autoconfigure:4.2.1'
+    runtimeOnly 'org.springframework.boot:spring-boot-health:4.2.1'
     implementation 'org.slf4j:slf4j-api:2.0.20'
     testRuntimeOnly 'ch.qos.logback:logback-classic:1.6.8'
     testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testImplementation 'jakarta.servlet:jakarta.servlet-api:6.1.0'
     testImplementation 'org.springframework:spring-test:7.1.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
 }
