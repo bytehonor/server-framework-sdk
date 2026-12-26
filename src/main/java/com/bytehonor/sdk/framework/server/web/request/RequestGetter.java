@@ -71,12 +71,17 @@ public final class RequestGetter {
     /**
      * @param request 请求
      * @param key 参数名
-     * @return 参数值，缺失时抛 NullPointerException
+     * @return 参数值，缺失时抛 IllegalArgumentException
      */
     public static String required(HttpServletRequest request, String key) {
-        String val = optional(request, key);
-        Tools.requireNonNull(val, key);
-        return val;
+        return requiredValue(optional(request, key), key);
+    }
+
+    private static <T> T requiredValue(T value, String key) {
+        if (value == null) {
+            throw new IllegalArgumentException("missing parameter: " + key);
+        }
+        return value;
     }
 
     /**
@@ -101,12 +106,10 @@ public final class RequestGetter {
     /**
      * @param request 请求
      * @param key 参数名
-     * @return 参数值，缺失时抛 NullPointerException
+     * @return 参数值，缺失时抛 IllegalArgumentException
      */
     public static Integer integerRequired(HttpServletRequest request, String key) {
-        Integer val = integerOptional(request, key);
-        Tools.requireNonNull(val, key);
-        return val;
+        return requiredValue(integerOptional(request, key), key);
     }
 
     /**
@@ -131,12 +134,10 @@ public final class RequestGetter {
     /**
      * @param request 请求
      * @param key 参数名
-     * @return 参数值，缺失时抛 NullPointerException
+     * @return 参数值，缺失时抛 IllegalArgumentException
      */
     public static Long longRequired(HttpServletRequest request, String key) {
-        Long val = longOptional(request, key, null);
-        Tools.requireNonNull(val, key);
-        return val;
+        return requiredValue(longOptional(request, key, null), key);
     }
 
     /**
@@ -161,11 +162,9 @@ public final class RequestGetter {
     /**
      * @param request 请求
      * @param key 参数名
-     * @return 参数值，缺失时抛 NullPointerException
+     * @return 参数值，缺失时抛 IllegalArgumentException
      */
     public static Boolean booleanRequired(HttpServletRequest request, String key) {
-        Boolean val = booleanOptional(request, key, null);
-        Tools.requireNonNull(val, key);
-        return val;
+        return requiredValue(booleanOptional(request, key, null), key);
     }
 }

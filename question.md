@@ -1,6 +1,6 @@
 # server-framework-sdk 问题清单（讨论稿）
 
-- 基线：`2.6.11`（commit `9363bd2`），评审期间的 2.7.0 批量改动已全部回撤回基线（补丁临时备份在 `/tmp/server-framework-sdk-2.7.0-wip.patch`）。
+- 基线：`2.6.11`（commit `9363bd2`）；2026-12-26 已同步至当前 `2.7.3` 之上的修复（见总览下方更新记录，待发版）。
 - 用途：逐条确认「是否改 / 怎么改 / 影响哪些项目」，确认一条改一条，不再一次性铺开。
 - 影响面统计来自本地 `github/server`（18 个 server 目录）、`github/web`（7 个前端工程）与 `github/sdk`。
 
@@ -16,6 +16,8 @@
 | 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | 待讨论 |
 | 7 | 打包与测试：库内 `application.properties`、依赖边界、Feign 死配置、长睡眠测试 | 低风险，可先做测试 Tag | 部分解决：测试 Tag 已做 |
 | 8 | scheduler 重构（阶段一）：三类任务标准化命名 + 三类三池 | plan / 单机 work / 集群 group 分包改名，后续各类型独立线程池 | 阶段一命名完成并同步 16 个 server（SDK 2.7.0）；阶段二三类三池已实施（SDK 工作区，待发版后同步 server 版本号） |
+
+> **2026-12-26 更新**：已实施 5.3（单 plan 异常隔离、同名在途去重、记录移至实际开始执行时）、5.4（`plan not found: <name>` / 重名 fail-fast）、5.5（随 `lang-framework-sdk:0.11.0` 已改原子 `putIfAbsent`，仅剩 `health-monitor-server` 单节点确认）、5.7（builder 立即校验、不可变视图、`days`+`weeks` 互斥保护）、6.1（未知字段先丢弃、拒绝 `asc/desc/between`）、6.3（`required*` 改抛 `IllegalArgumentException("missing parameter: <key>")`、`RequestParamMap` 有序）、7.5（README/doc 清理）。6.2、7.1、7.2、7.3、4、8 剩余项仍待确认。
 
 ---
 

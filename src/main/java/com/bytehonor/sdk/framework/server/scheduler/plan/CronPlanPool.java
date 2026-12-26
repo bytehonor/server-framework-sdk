@@ -1,6 +1,8 @@
 package com.bytehonor.sdk.framework.server.scheduler.plan;
 
 import java.time.LocalDateTime;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 
 import org.slf4j.Logger;
@@ -23,6 +25,8 @@ public class CronPlanPool {
     private static final int THREADS = 2;
 
     private static final String NAMED = "cron-plan-task";
+
+    private static final Set<String> RUNNING = ConcurrentHashMap.newKeySet();
 
     private final ExecutorService executor;
 
@@ -47,13 +51,33 @@ public class CronPlanPool {
         Tools.requireNonNull(ldt, "ldt");
 
         String name = plan.getClass().getSimpleName();
+        if (RUNNING.add(name) == false) {
+            LOG.warn("name:{} still running, skip duplicate run", name);
+            return;
+        }
         LOG.info("name:{} run", name);
 
-        // 加入执行
-        add(plan.create(ldt));
+        try {
+            SafeTask task = plan.create(ldt);
+            add(new SafeTask() {
 
-        // 加入记录
-        CronPlanRunRecordCache.add(name);
+                @Override
+                public void handle() {
+                    try {
+                        // 实际开始执行时记录
+                        CronPlanRunRecordCache.add(name);
+                        task.handle();
+                    } catch (Exception e) {
+                        LOG.error("name:{} execute error", name, e);
+                    } finally {
+                        RUNNING.remove(name);
+                    }
+                }
+            });
+        } catch (RuntimeException e) {
+            RUNNING.remove(name);
+            throw e;
+        }
     }
 
     /**

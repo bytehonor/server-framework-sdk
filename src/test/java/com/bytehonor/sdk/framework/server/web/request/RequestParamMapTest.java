@@ -48,6 +48,13 @@ public class RequestParamMapTest {
     }
 
     @Test
+    public void mapShouldPreserveInsertionOrder() {
+        RequestParamMap map = RequestParamMap.create().put("b", "2").put("a", "1");
+
+        assertEquals("[b, a]", map.map().keySet().toString());
+    }
+
+    @Test
     public void mapShouldExposeAllEntries() {
         RequestParamMap map = RequestParamMap.create().put("a", "1").put("b", 2L);
 

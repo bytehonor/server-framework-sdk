@@ -3,6 +3,7 @@ package com.bytehonor.sdk.framework.server.scheduler.plan.time;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import com.bytehonor.sdk.framework.server.exception.SpringServerException;
@@ -24,7 +25,7 @@ public final class TimeGroup implements Serializable {
     }
 
     public TimeGroup(List<TimeCron> crons) {
-        this.crons = crons;
+        this.crons = crons == null ? new ArrayList<TimeCron>() : new ArrayList<TimeCron>(crons);
     }
 
     public boolean match(LocalDateTime ldt) {
@@ -41,7 +42,7 @@ public final class TimeGroup implements Serializable {
     }
 
     public List<TimeCron> getCrons() {
-        return crons;
+        return Collections.unmodifiableList(crons);
     }
 
     public void add(TimeCron cron) {
@@ -108,6 +109,7 @@ public final class TimeGroup implements Serializable {
          * @return 当前构建器
          */
         public TimeGroupBuilder minutes(int... values) {
+            validOrThrow(values, 0, 59, "minute");
             minutes.clear(); // 先清
             for (int value : values) {
                 this.minutes.add(value);
@@ -122,6 +124,7 @@ public final class TimeGroup implements Serializable {
          * @return
          */
         public TimeGroupBuilder hours(int... values) {
+            validOrThrow(values, 0, 23, "hour");
             hours.clear(); // 先清
             for (int value : values) {
                 this.hours.add(value);
@@ -136,6 +139,7 @@ public final class TimeGroup implements Serializable {
          * @return
          */
         public TimeGroupBuilder days(int... values) {
+            validOrThrow(values, 1, 31, "day");
             days.clear(); // 先清
             for (int value : values) {
                 this.days.add(value);
@@ -150,11 +154,26 @@ public final class TimeGroup implements Serializable {
          * @return
          */
         public TimeGroupBuilder weeks(int... values) {
+            validOrThrow(values, 1, 7, "week");
             weeks.clear(); // 先清
             for (int value : values) {
                 this.weeks.add(value);
             }
             return this;
+        }
+
+        private static void validOrThrow(int[] values, int min, int max, String name) {
+            if (values == null) {
+                throw new SpringServerException("invalid " + name + ": null");
+            }
+            for (int value : values) {
+                if (value == SchedulerConstants.ANY) {
+                    continue;
+                }
+                if (value < min || value > max) {
+                    throw new SpringServerException("invalid " + name + ":" + value);
+                }
+            }
         }
 
         /**
@@ -191,6 +210,10 @@ public final class TimeGroup implements Serializable {
             }
             if (weeks.isEmpty()) {
                 weeks.add(SchedulerConstants.ANY);
+            }
+            if (days.contains(SchedulerConstants.ANY) == false
+                    && weeks.contains(SchedulerConstants.ANY) == false) {
+                throw new SpringServerException("days and weeks cannot be used together");
             }
 
             for (int m : minutes) {

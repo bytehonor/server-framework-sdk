@@ -1,6 +1,6 @@
 package com.bytehonor.sdk.framework.server.web.request;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -16,7 +16,7 @@ public class RequestParamMap {
     private final Map<String, String> map;
 
     public RequestParamMap() {
-        this.map = new HashMap<String, String>();
+        this.map = new LinkedHashMap<String, String>();
     }
 
     public static RequestParamMap create() {

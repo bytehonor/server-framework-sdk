@@ -28,8 +28,11 @@ public final class CronPlanRegistry {
         Tools.requireNonNull(plan, "plan");
 
         String name = plan.getClass().getSimpleName();
+        CronPlan previous = MAP.putIfAbsent(name, plan);
+        if (previous != null) {
+            throw new IllegalArgumentException("duplicate plan: " + name);
+        }
         LOG.info("name:{}", name);
-        MAP.put(name, plan);
     }
 
     public static List<CronPlan> listPlanPlay() {
@@ -86,8 +89,9 @@ public final class CronPlanRegistry {
         Tools.requireNonNull(name, "name");
 
         CronPlan plan = optional(name);
-        Tools.requireNonNull(plan, name);
-
+        if (plan == null) {
+            throw new IllegalArgumentException("plan not found: " + name);
+        }
         return plan;
     }
 

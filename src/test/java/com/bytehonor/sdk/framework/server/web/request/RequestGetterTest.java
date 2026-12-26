@@ -34,7 +34,18 @@ public class RequestGetterTest {
 
     @Test
     public void requiredShouldThrowWhenMissing() {
-        assertThrows(NullPointerException.class, () -> RequestGetter.required(new MockHttpServletRequest(), "name"));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> RequestGetter.required(new MockHttpServletRequest(), "name"));
+        assertEquals("missing parameter: name", error.getMessage());
+    }
+
+    @Test
+    public void typedRequiredShouldThrowWhenMissing() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        assertThrows(IllegalArgumentException.class, () -> RequestGetter.integerRequired(request, "age"));
+        assertThrows(IllegalArgumentException.class, () -> RequestGetter.longRequired(request, "at"));
+        assertThrows(IllegalArgumentException.class, () -> RequestGetter.booleanRequired(request, "flag"));
     }
 
     @Test

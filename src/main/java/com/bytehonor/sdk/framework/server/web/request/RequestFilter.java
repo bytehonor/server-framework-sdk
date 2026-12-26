@@ -91,15 +91,18 @@ public final class RequestFilter {
         String fieldName = pair.getField();
         String opt = pair.getOpt();
 
-        ValueOperator operator = ValueOperator.codeOf(opt);
-        if (operator == null) {
-            throw new IllegalArgumentException("unsupported operator: " + opt + ", param: " + raw);
-        }
-
         MetaField field = model.getIfPresent(fieldName);
         if (field == null) {
             LOG.debug("filter field null, fieldName:{}, raw:{}", fieldName, raw);
             return null;
+        }
+
+        ValueOperator operator = ValueOperator.codeOf(opt);
+        if (operator == null) {
+            throw new IllegalArgumentException("unsupported operator: " + opt + ", param: " + raw);
+        }
+        if (operator == ValueOperator.ASC || operator == ValueOperator.DESC || operator == ValueOperator.BETWEEN) {
+            throw new IllegalArgumentException("unsupported filter operator: " + opt + ", param: " + raw);
         }
 
         ValueKind kind = field.getKind();

@@ -1,5 +1,6 @@
 package com.bytehonor.sdk.framework.server.scheduler.plan.time;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.bytehonor.sdk.framework.server.exception.SpringServerException;
 import com.bytehonor.sdk.framework.server.scheduler.plan.time.TimeGroup.TimeGroupBuilder;
 
 public class TimeGroupTest {
@@ -49,6 +51,26 @@ public class TimeGroupTest {
 
         boolean isOk1 = group.match(LocalDateTime.of(2022, 7, 5, 0, 1));
         assertTrue(size == 1 && isOk1, "*test2*");
+    }
+
+    @Test
+    public void invalidBuilderValuesShouldFailFast() {
+        assertThrows(SpringServerException.class, () -> TimeGroup.builder().minutes(60));
+        assertThrows(SpringServerException.class, () -> TimeGroup.builder().hours(-2));
+        assertThrows(SpringServerException.class, () -> TimeGroup.builder().days(0));
+        assertThrows(SpringServerException.class, () -> TimeGroup.builder().weeks(8));
+    }
+
+    @Test
+    public void cronsShouldBeUnmodifiable() {
+        TimeGroup group = TimeGroup.builder().minutes(1).build();
+
+        assertThrows(UnsupportedOperationException.class, () -> group.getCrons().add(new TimeCron()));
+    }
+
+    @Test
+    public void daysAndWeeksShouldNotBeCombined() {
+        assertThrows(SpringServerException.class, () -> TimeGroup.builder().days(1).weeks(1).build());
     }
 
     @Test

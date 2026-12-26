@@ -50,13 +50,18 @@ public class CronPlanDispatcher extends SafeTask {
         }
 
         for (CronPlan plan : plans) {
-            // 检查时间
-            if (plan.accept(ldt) == false) {
-                continue;
-            }
+            String name = plan.getClass().getSimpleName();
+            try {
+                // 检查时间
+                if (plan.accept(ldt) == false) {
+                    continue;
+                }
 
-            // 执行
-            CronPlanPool.run(plan, ldt);
+                // 执行
+                CronPlanPool.run(plan, ldt);
+            } catch (Exception e) {
+                LOG.error("plan:{} dispatch error", name, e);
+            }
         }
     }
 

@@ -85,6 +85,34 @@ public class RequestFilterTest {
     }
 
     /**
+     * 未知字段即使带未知操作符，也应作为无关参数丢弃，而不是因操作符校验先报错。
+     */
+    @Test
+    public void unknownFieldWithUnknownOperatorShouldBeDropped() {
+        assertTrue(RequestFilter.filters(MODEL, params("utm__source", "x")).isEmpty());
+    }
+
+    /**
+     * 排序操作符不属于过滤操作符。
+     */
+    @Test
+    public void sortOperatorsShouldBeRejectedInFilter() {
+        assertThrows(IllegalArgumentException.class,
+                () -> RequestFilter.filters(MODEL, params("createAt__desc", "1")));
+        assertThrows(IllegalArgumentException.class,
+                () -> RequestFilter.filters(MODEL, params("createAt__asc", "1")));
+    }
+
+    /**
+     * BETWEEN 当前没有对应的 JDBC 条件构造，不能在过滤参数里被静默接受。
+     */
+    @Test
+    public void betweenOperatorShouldBeRejectedInFilter() {
+        assertThrows(IllegalArgumentException.class,
+                () -> RequestFilter.filters(MODEL, params("createAt__between", "1,2")));
+    }
+
+    /**
      * 分页、排序等控制参数不进入过滤条件。
      */
     @Test
