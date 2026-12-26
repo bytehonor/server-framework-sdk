@@ -12,10 +12,10 @@ import org.junit.jupiter.api.Test;
 
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.server.scheduler.plan.AbstractCronPlan;
-import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanPool;
+import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanTrigger;
 import com.bytehonor.sdk.framework.server.scheduler.plan.time.TimeGroup;
 
-public class CronPlanPoolTest {
+public class CronPlanTriggerTest {
 
     static class BlockingPlan extends AbstractCronPlan {
 
@@ -52,16 +52,16 @@ public class CronPlanPoolTest {
     public void duplicateRunShouldBeSkippedWhileRunning() throws InterruptedException {
         BlockingPlan plan = new BlockingPlan();
 
-        CronPlanPool.run(plan, LocalDateTime.now());
+        CronPlanTrigger.forceRun(plan, LocalDateTime.now());
         assertTrue(plan.started.await(5, TimeUnit.SECONDS));
 
-        CronPlanPool.run(plan, LocalDateTime.now());
+        CronPlanTrigger.forceRun(plan, LocalDateTime.now());
         assertEquals(1, plan.creates.get());
 
         plan.release.countDown();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (plan.creates.get() == 1 && System.nanoTime() < deadline) {
-            CronPlanPool.run(plan, LocalDateTime.now());
+            CronPlanTrigger.forceRun(plan, LocalDateTime.now());
             if (plan.creates.get() > 1) {
                 break;
             }

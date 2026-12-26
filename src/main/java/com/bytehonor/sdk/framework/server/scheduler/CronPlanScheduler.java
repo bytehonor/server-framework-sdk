@@ -14,8 +14,8 @@ import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.ThreadPoolBuilder;
 import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlan;
 import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanDispatcher;
-import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanPool;
 import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanRegistry;
+import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanTrigger;
 import com.bytehonor.sdk.framework.server.scheduler.plan.CronPlanStatus;
 import com.bytehonor.sdk.framework.server.scheduler.plan.cache.CronPlanPauseCache;
 import com.bytehonor.sdk.framework.server.scheduler.plan.lock.CronPlanLocker;
@@ -104,7 +104,7 @@ public final class CronPlanScheduler {
 
     public static void run(String name) {
         CronPlan plan = CronPlanRegistry.required(name);
-        CronPlanPool.run(plan, LocalDateTime.now());
+        CronPlanTrigger.forceRun(plan, LocalDateTime.now());
     }
 
     public static void print(String name) {
