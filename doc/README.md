@@ -37,7 +37,7 @@
 
 - `CronPlanScheduler` 单线程 tick 每分钟派发，业务任务由 `CronPlanPool`（2 线程）执行。
 - `CronPlanRegistry` 使用 plan 类简名作为 key：重名注册 fail-fast；`required(name)` 不存在时抛 `IllegalArgumentException("plan not found: <name>")`。
-- `CronPlanPool` 对同名 plan 做在途去重：执行期间再次触发会跳过并告警；`CronPlanRunRecordCache` 在实际开始执行时写入。
+- `CronPlanTrigger` 按计划简名加 15 秒进程内锁做短时防抖去重：锁窗口内重复提交跳过并告警；提交成功后即写入 `CronPlanRunRecordCache`，不追踪内部执行是否成功；`plan.create`/线程池提交失败会释放本次锁且不记录。
 - `TimeGroup` 规则：`minutes`（0-59）、`hours`（0-23）、`days`（1-31）、`weeks`（1-7），允许 `SchedulerConstants.ANY(-1)` 通配；非法值在 builder 调用时立即抛 `SpringServerException`；`days` 与 `weeks` 不允许同时指定（匹配为 AND 而非标准 cron 的 OR，避免误用）。
 - `TimeGroup.getCrons()` 返回不可变视图。
 

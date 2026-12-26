@@ -104,7 +104,7 @@ public final class CronPlanScheduler {
 
     public static void run(String name) {
         CronPlan plan = CronPlanRegistry.required(name);
-        CronPlanTrigger.forceRun(plan, LocalDateTime.now());
+        CronPlanTrigger.submit(plan, LocalDateTime.now());
     }
 
     public static void print(String name) {
