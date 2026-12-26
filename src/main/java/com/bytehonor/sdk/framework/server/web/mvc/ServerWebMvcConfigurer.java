@@ -1,5 +1,6 @@
 package com.bytehonor.sdk.framework.server.web.mvc;
 
+import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -23,6 +24,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * @author lijianqiang
  *
  */
+@Configuration(proxyBeanMethods = false)
 public class ServerWebMvcConfigurer implements WebMvcConfigurer {
 
     /**
