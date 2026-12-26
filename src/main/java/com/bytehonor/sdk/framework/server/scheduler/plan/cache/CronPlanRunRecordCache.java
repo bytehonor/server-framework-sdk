@@ -2,10 +2,11 @@ package com.bytehonor.sdk.framework.server.scheduler.plan.cache;
 
 import java.time.Duration;
 
+import com.bytehonor.sdk.framework.lang.cache.CacheCreator;
+import com.bytehonor.sdk.framework.lang.cache.CacheRule;
 import com.bytehonor.sdk.framework.lang.core.StringKit;
 import com.bytehonor.sdk.framework.lang.core.Tools;
-import com.google.common.cache.Cache;
-import com.google.common.cache.CacheBuilder;
+import com.github.benmanes.caffeine.cache.Cache;
 
 public final class CronPlanRunRecordCache {
 
@@ -14,11 +15,7 @@ public final class CronPlanRunRecordCache {
     private final Cache<String, Long> cache;
 
     private CronPlanRunRecordCache() {
-        cache = CacheBuilder.newBuilder().initialCapacity(CAPACITY) // 设置初始容量为100
-                .maximumSize(128 * CAPACITY) // 设置缓存的最大容量
-                .expireAfterWrite(Duration.ofDays(2L)) // 设置缓存在写入一分钟后失效
-                .concurrencyLevel(4) // 设置并发级别为10
-                .build(); // .recordStats() // 开启缓存统计
+        cache = CacheCreator.build(CacheRule.afterWrite(CAPACITY, 128L * CAPACITY, Duration.ofDays(2L)));
     }
 
     private static class LazyHolder {
