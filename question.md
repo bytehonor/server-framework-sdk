@@ -304,7 +304,7 @@
 
   **5.6 确认与实测（2026-12-25）：**
 
-  - 网关 `cloud-gateway-server/AccessStarter.init()`：`OAuthGuard.addWhite("**", "/cbs/actuator/**")`（以及 mms/cms/ces/chs/css/sms/shs/sss/ucs/pcs 的 `/actuator/**`、`/command/**`）按 terminal=`**` 放行，确认 `/actuator/**` 是给运维用的既定放行设计，不带 token 可访问。
+  - 网关 `cloud-gateway-server/AccessStarter.init()`：`OAuthGuard.addWhite("**", "/cbs/actuator/**")`（以及 mms/cms/ces/chs/css/shs/sss/ucs/pcs 的 `/actuator/**`、`/command/**`）按 terminal=`**` 放行，确认 `/actuator/**` 是给运维用的既定放行设计，不带 token 可访问。
   - `GET https://api.bytehonor.com/cbs/actuator/scheduler/plans`（无 token）实测返回：HTTP 200，`server: common-basic-server-30060`，`total: 5`；其中 `MessageAlarmConfigCachePlan`、`MessageCountStatsPlan`、`MessageHistoryRecordClearPlan` 的 `time=0, date=""`，`ResourceStoreAgainPlan` 为 `2026-12-25 21:44:15`，`TencentAccessTokenRefreshPlan` 为 `2026-12-25 20:58:15`，`paused` 均为 false。
   - `GET .../scheduler/detail/ResourceStoreAgainPlan` 正常；`GET .../actuator/example/hello` 也公开放行，返回 `Hello from the ExampleController!`。
   - 由此发现的实际问题：
