@@ -88,11 +88,11 @@ public class ClusterGroupTest {
         group.add(work1);
         group.add(work2);
 
-        ClusterGroupManager factory = new ClusterGroupManager(TimeConstants.SECOND);
-        factory.add(group);
-        factory.init("testname", locker);
+        ClusterGroupManager manager = new ClusterGroupManager(TimeConstants.SECOND);
+        manager.add(group);
+        manager.init("testname", locker);
         
-        factory.tick();
+        manager.tick();
 
         Sleep.millis(TimeConstants.MINUTE * 20);
     }

@@ -24,7 +24,7 @@ import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocke
  * <li>获取：优先 {@code lock} 抢占；抢占失败但 Redis 中仍是本节点 id（同节点重启遗留租约）时直接接管并续约；</li>
  * <li>续约：{@code owner == server} 时续约；{@code owner == null}（key 过期但未被别人拿走）时当场
  * {@code lock} 原子占回，不停止 works；</li>
- * <li>失锁：{@code owner} 为其他节点（或占回失败）时停止本地已调度的 works、清空 {@code subject}，
+ * <li>失锁：{@code owner} 为其他节点（或占回失败）时停止本地已调度的 works、清空 {@code name}，
  * 下一轮 tick 自由竞争，避免与新持有者重复执行。</li>
  * </ul>
  *
@@ -39,12 +39,12 @@ public final class ClusterGroupManager {
     private final List<ClusterGroup> groups;
     private ClusterGroupLocker locker;
     private String server;
-    private String subject;
+    private String name;
 
     public ClusterGroupManager(long locks) {
         this.locks = locks;
         this.groups = new ArrayList<ClusterGroup>();
-        this.subject = "";
+        this.name = "";
         this.server = "";
     }
 
@@ -59,7 +59,7 @@ public final class ClusterGroupManager {
     public ClusterGroupManager add(ClusterGroup group) {
         Tools.requireNonNull(group, "group");
 
-        LOG.info("add subject:{}", group.name());
+        LOG.info("add name:{}", group.name());
 
         if (StringKit.isEmpty(group.name()) == false) {
             groups.add(group);
@@ -89,7 +89,7 @@ public final class ClusterGroupManager {
     }
 
     private void findWork() {
-        if (StringKit.isEmpty(subject) == false) {
+        if (StringKit.isEmpty(name) == false) {
             return;
         }
 
@@ -108,7 +108,7 @@ public final class ClusterGroupManager {
 
             // 抢占失败但租约仍是本节点 id：同节点重启后 Redis 未过期的遗留租约，直接接管并续约，避免等 TTL 过期
             if (Tools.equals(locker.owner(candidate), server)) {
-                LOG.info("reuse owned subject:{}, server:{}", candidate, server);
+                LOG.info("reuse owned name:{}, server:{}", candidate, server);
                 gotThenStart(group);
                 locker.expireAt(candidate, System.currentTimeMillis() + locks);
                 break;
@@ -117,21 +117,21 @@ public final class ClusterGroupManager {
     }
 
     private void gotThenStart(ClusterGroup group) {
-        subject = group.name();
-        LOG.info("gotAndStart subject:{}, server:{}", subject, server);
+        name = group.name();
+        LOG.info("gotAndStart name:{}, server:{}", name, server);
         group.start();
     }
 
     private void keepAlive() {
-        String current = subject;
+        String current = name;
         if (StringKit.isEmpty(current)) {
-            LOG.debug("server:{} keepAlive end, subject empty", server);
+            LOG.debug("server:{} keepAlive end, name empty", server);
             return;
         }
 
         String owner = locker.owner(current);
         if (Tools.equals(owner, server)) {
-            LOG.info("server:{} keepAlive success:{}, subject:{}", server, true, current);
+            LOG.info("server:{} keepAlive success:{}, name:{}", server, true, current);
             locker.expireAt(current, System.currentTimeMillis() + locks);
             return;
         }
@@ -139,15 +139,15 @@ public final class ClusterGroupManager {
         if (StringKit.isEmpty(owner)) {
             // key 恰好过期（Redis 重启/过期/续约静默失败且未被其他节点拿走）：当场原子占回，不停止 works
             if (locker.lock(current, server, locks)) {
-                LOG.warn("server:{} keepAlive reacquire expired subject:{}", server, current);
+                LOG.warn("server:{} keepAlive reacquire expired name:{}", server, current);
                 return;
             }
             // 占回失败说明检查与抢锁之间已被其他节点抢走
             owner = locker.owner(current);
         }
 
-        // 已被其他节点持有：停止本地 works、清空 subject，下一轮 tick 自由竞争
-        LOG.warn("server:{} lost subject:{}, owner:{}, stop local works", server, current, owner);
+        // 已被其他节点持有：停止本地 works、清空 name，下一轮 tick 自由竞争
+        LOG.warn("server:{} lost name:{}, owner:{}, stop local works", server, current, owner);
         release(current);
     }
 
@@ -158,18 +158,18 @@ public final class ClusterGroupManager {
 
         for (ClusterGroup group : groups) {
             if (StringKit.isEmpty(locker.owner(group.name()))) {
-                LOG.warn("server:{} checkIdle subject:{} no worker", server, group.name());
+                LOG.warn("server:{} checkIdle name:{} no worker", server, group.name());
             }
         }
     }
 
     /**
-     * 停止本地 group 的 works 并清空 subject。
+     * 停止本地 group 的 works 并清空 name。
      *
-     * @param current 当前持有的 subject
+     * @param current 当前持有的 name
      */
     void release(String current) {
-        subject = "";
+        name = "";
         for (ClusterGroup group : groups) {
             if (current.equals(group.name()) == false) {
                 continue;
@@ -177,18 +177,18 @@ public final class ClusterGroupManager {
             try {
                 group.stop();
             } catch (Exception e) {
-                LOG.error("stop group error, subject:{}", current, e);
+                LOG.error("stop group error, name:{}", current, e);
             }
         }
     }
 
     /**
-     * 当前持有的 group 主题；未持有时为空串（测试/观测用）。
+     * 当前持有的 group 名称；未持有时为空串（测试/观测用）。
      *
-     * @return 当前 subject
+     * @return 当前 name
      */
-    String currentSubject() {
-        return subject;
+    String currentName() {
+        return name;
     }
 
     public boolean isEmpty() {

@@ -5,7 +5,7 @@ import com.bytehonor.sdk.framework.server.scheduler.work.SafeWork;
 import com.bytehonor.sdk.framework.server.scheduler.work.SafeWorkSet;
 
 /**
- * 集群任务分组抽象，按主题组织一组 {@link SafeWork}。
+ * 集群任务分组抽象，按组名组织一组 {@link SafeWork}。
  * 
  * @author lijianqiang
  */

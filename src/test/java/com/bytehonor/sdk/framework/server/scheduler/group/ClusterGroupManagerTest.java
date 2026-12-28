@@ -26,7 +26,7 @@ public class ClusterGroupManagerTest {
         final AtomicInteger expireCalls = new AtomicInteger(0);
 
         /**
-         * 为 true 时下一次 lock 会写入其他节点并返回 false，模拟 which 判空后、lock 前被抢走。
+         * 为 true 时下一次 lock 会写入其他节点并返回 false，模拟 owner 判空后、lock 前被抢走。
          */
         final AtomicBoolean stealBeforeNextLock = new AtomicBoolean(false);
 
@@ -67,12 +67,12 @@ public class ClusterGroupManagerTest {
         }
     }
 
-    private static ClusterGroup group(String subject, SafeWork work) {
+    private static ClusterGroup group(String name, SafeWork work) {
         ClusterGroup group = new ClusterGroup() {
 
             @Override
             public String name() {
-                return subject;
+                return name;
             }
         };
         group.add(work);
@@ -90,10 +90,10 @@ public class ClusterGroupManagerTest {
         assertTrue(condition.getAsBoolean(), "condition not satisfied in " + timeoutMillis + "ms");
     }
 
-    private static void stopQuietly(ClusterGroupManager factory) {
-        String current = factory.currentSubject();
+    private static void stopQuietly(ClusterGroupManager manager) {
+        String current = manager.currentName();
         if (current.isEmpty() == false) {
-            factory.release(current);
+            manager.release(current);
         }
     }
 
@@ -108,19 +108,19 @@ public class ClusterGroupManagerTest {
     public void restartedNodeShouldReuseOwnLeaseImmediately() throws Exception {
         FakeLocker locker = new FakeLocker();
         // 模拟同节点重启：Redis 中仍是本节点 id，TTL 未过期
-        locker.keys.put("subject-1", "server-a");
+        locker.keys.put("group-1", "server-a");
         CountingWork work = new CountingWork();
-        ClusterGroupManager factory = new ClusterGroupManager(2000L);
-        factory.add(group("subject-1", work));
-        factory.init("server-a", locker);
+        ClusterGroupManager manager = new ClusterGroupManager(2000L);
+        manager.add(group("group-1", work));
+        manager.init("server-a", locker);
         try {
-            factory.tick();
+            manager.tick();
 
-            assertEquals("subject-1", factory.currentSubject());
+            assertEquals("group-1", manager.currentName());
             assertTrue(locker.expireCalls.get() >= 1);
             waitUntil(() -> work.runs.get() >= 1, 1500L);
         } finally {
-            stopQuietly(factory);
+            stopQuietly(manager);
         }
     }
 
@@ -128,28 +128,28 @@ public class ClusterGroupManagerTest {
     public void lostLeaseShouldStopLocalWorksAndAllowReacquire() throws Exception {
         FakeLocker locker = new FakeLocker();
         CountingWork work = new CountingWork();
-        ClusterGroupManager factory = new ClusterGroupManager(2000L);
-        factory.add(group("subject-1", work));
-        factory.init("server-a", locker);
+        ClusterGroupManager manager = new ClusterGroupManager(2000L);
+        manager.add(group("group-1", work));
+        manager.init("server-a", locker);
         try {
-            factory.tick();
-            assertEquals("subject-1", factory.currentSubject());
+            manager.tick();
+            assertEquals("group-1", manager.currentName());
             waitUntil(() -> work.runs.get() >= 1, 1500L);
 
             // 其他节点接管租约
-            locker.keys.put("subject-1", "server-b");
-            factory.tick();
+            locker.keys.put("group-1", "server-b");
+            manager.tick();
 
-            assertEquals("", factory.currentSubject());
+            assertEquals("", manager.currentName());
             assertWorksStopped(work);
 
             // 对方释放后，下一轮可重新竞争
-            locker.keys.remove("subject-1");
-            factory.tick();
-            assertEquals("subject-1", factory.currentSubject());
+            locker.keys.remove("group-1");
+            manager.tick();
+            assertEquals("group-1", manager.currentName());
             waitUntil(() -> work.runs.get() >= 1, 1500L);
         } finally {
-            stopQuietly(factory);
+            stopQuietly(manager);
         }
     }
 
@@ -157,23 +157,23 @@ public class ClusterGroupManagerTest {
     public void expiredLeaseWithoutOtherOwnerShouldBeReacquiredWithoutStoppingWorks() throws Exception {
         FakeLocker locker = new FakeLocker();
         CountingWork work = new CountingWork();
-        ClusterGroupManager factory = new ClusterGroupManager(2000L);
-        factory.add(group("subject-1", work));
-        factory.init("server-a", locker);
+        ClusterGroupManager manager = new ClusterGroupManager(2000L);
+        manager.add(group("group-1", work));
+        manager.init("server-a", locker);
         try {
-            factory.tick();
+            manager.tick();
             waitUntil(() -> work.runs.get() >= 1, 1500L);
             int before = work.runs.get();
 
             // 模拟 key 恰好过期（Redis 重启/过期/续约静默失败），但没有其他节点持有
-            locker.keys.remove("subject-1");
-            factory.tick();
+            locker.keys.remove("group-1");
+            manager.tick();
 
-            assertEquals("subject-1", factory.currentSubject());
-            assertEquals("server-a", locker.keys.get("subject-1"));
+            assertEquals("group-1", manager.currentName());
+            assertEquals("server-a", locker.keys.get("group-1"));
             waitUntil(() -> work.runs.get() > before, 1500L);
         } finally {
-            stopQuietly(factory);
+            stopQuietly(manager);
         }
     }
 
@@ -181,23 +181,23 @@ public class ClusterGroupManagerTest {
     public void stolenDuringReclaimShouldReleaseLocalWorks() throws Exception {
         FakeLocker locker = new FakeLocker();
         CountingWork work = new CountingWork();
-        ClusterGroupManager factory = new ClusterGroupManager(2000L);
-        factory.add(group("subject-1", work));
-        factory.init("server-a", locker);
+        ClusterGroupManager manager = new ClusterGroupManager(2000L);
+        manager.add(group("group-1", work));
+        manager.init("server-a", locker);
         try {
-            factory.tick();
+            manager.tick();
             waitUntil(() -> work.runs.get() >= 1, 1500L);
 
-            // key 过期，keepAlive 读到 which=null 后、lock 前被其他节点抢走
-            locker.keys.remove("subject-1");
+            // key 过期，keepAlive 读到 owner=null 后、lock 前被其他节点抢走
+            locker.keys.remove("group-1");
             locker.stealBeforeNextLock.set(true);
-            factory.tick();
+            manager.tick();
 
-            assertEquals("", factory.currentSubject());
-            assertEquals("server-b", locker.keys.get("subject-1"));
+            assertEquals("", manager.currentName());
+            assertEquals("server-b", locker.keys.get("group-1"));
             assertWorksStopped(work);
         } finally {
-            stopQuietly(factory);
+            stopQuietly(manager);
         }
     }
 }
