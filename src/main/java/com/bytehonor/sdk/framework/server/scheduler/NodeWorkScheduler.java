@@ -61,7 +61,7 @@ public final class NodeWorkScheduler {
             return;
         }
 
-        workSet.play();
+        workSet.start();
     }
 
     public static Starter starter() {

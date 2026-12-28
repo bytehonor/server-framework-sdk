@@ -71,9 +71,9 @@ public final class SafeWorkSet {
     /**
      * 启动全部已注册任务。先取消旧句柄再重新调度，单个任务失败不影响其余任务。
      */
-    public synchronized void play() {
+    public synchronized void start() {
         stop();
-        LOG.info("play works:{}", works.size());
+        LOG.info("start works:{}", works.size());
         for (SafeWork work : works) {
             try {
                 futures.add(work.schedule(executor));

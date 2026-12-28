@@ -41,7 +41,7 @@ public abstract class ClusterGroup {
      * 启动当前分组内的全部任务。
      */
     public final void start() {
-        this.workSet.play();
+        this.workSet.start();
     }
 
     /**
