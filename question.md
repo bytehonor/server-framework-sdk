@@ -404,8 +404,8 @@
 | `plan.lock.SpringPlanKeygen` | `plan.lock.CronPlanLockKeys` | 锁 key 生成（`prefix:yyyy-MM-dd HH:mm`） | 仅 SDK |
 | `plan.util.SpringPlanUtils` | `plan.util.CronPlanDelayUtils` | secondAt 对齐启动延迟计算 | 仅 SDK |
 | `plan.time.*`（`TimeGroup`/`TimeCron`/`TimeGroupPrinter`/`TimeCronBuilder`） | 不变 | 时间规则；96 个 plan 通过 `TimeGroup group()` 实现，改名要连动字段与方法，收益低 | — |
-| `work.ServerWork` | `work.Work` | 周期任务单元（`intervals()`/`handle()`），单机与 group 共用 | 18 个文件（7 个服务） |
-| `work.ServerWorkFactory` | `work.WorkSet` | 一组 work + 调度句柄的生命周期容器（`add/play/stop`） | 仅 SDK |
+| `work.ServerWork` | `work.SafeWork` | 周期任务单元（`intervals()`/`handle()`），单机与 group 共用；继承 SafeTask（异常仅记日志不抛出） | 18 个文件（7 个服务） |
+| `work.ServerWorkFactory` | `work.SafeWorkSet` | 一组 SafeWork + 调度句柄的生命周期容器（`add/play/stop`） | 仅 SDK |
 | `work.ClusterGroup` | `group.ClusterGroup` | c 类型组定义（名字 + work 列表 + start/stop） | 3 个 group 类（crypto-bridge） |
 | `work.ClusterGroupFactory` | `group.ClusterGroupManager` | c 类型租约竞争 / 续约 / 失锁释放 | 仅 SDK |
 | `work.lock.SpringWorkLocker` | `group.lock.ClusterGroupLocker` | c 类型租约存储抽象（owner/ttl） | 2 个服务端实现类 |
@@ -487,9 +487,14 @@
 
 **最终确认（2026-12-25，用户）**：任务基类/容器确定为 **`Work` / `WorkSet`**。
 
+**2026-12-28 调整（用户确认）**：任务基类/容器改名为 **`SafeWork` / `SafeWorkSet`**：
+- 动机：与 `SafeTask` 同词根，体现“继承 SafeTask、handle() 异常仅记录日志不向外抛出”的语义；`Safe` 无其他含义（不表示线程安全/幂等），已在 Javadoc 注明。
+- 不用 `NodeWork` / `NodeWorkSet`：`NodeWork` 是 b 类领域名（每节点执行一份），而基类被单机与集群 group 共用（group 内 work 只在持租约节点执行），会与 `ClusterGroup` 语义冲突。
+- 影响面：SDK 内部 8 个文件（含测试 `WorkTest` → `SafeWorkTest`）；服务端 7 个 server 共 18 个 `XxxWork` 类只改 `extends`/`import`，类名不变；SDK 版本 `2.8.0`。
+
 **最终命名定稿**：
 - 类型领域：`CronPlan`（a）、`NodeWork`（b）、`ClusterGroup`（c）；
-- 任务单元/容器：`Work` / `WorkSet`；
+- 任务单元/容器：`SafeWork` / `SafeWorkSet`；
 - 三个入口：`CronPlanScheduler`、`NodeWorkScheduler`、`ClusterGroupScheduler`（均在 `scheduler` 根包）；
 - 类型包：`scheduler.plan` / `scheduler.work` / `scheduler.group`，完整映射见 8.4。
 

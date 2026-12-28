@@ -1,20 +1,20 @@
 package com.bytehonor.sdk.framework.server.scheduler.group;
 
 import com.bytehonor.sdk.framework.lang.core.Tools;
-import com.bytehonor.sdk.framework.server.scheduler.work.Work;
-import com.bytehonor.sdk.framework.server.scheduler.work.WorkSet;
+import com.bytehonor.sdk.framework.server.scheduler.work.SafeWork;
+import com.bytehonor.sdk.framework.server.scheduler.work.SafeWorkSet;
 
 /**
- * 集群任务分组抽象，按主题组织一组 {@link Work}。
+ * 集群任务分组抽象，按主题组织一组 {@link SafeWork}。
  * 
  * @author lijianqiang
  */
 public abstract class ClusterGroup {
 
-    private final WorkSet workSet;
+    private final SafeWorkSet workSet;
 
     public ClusterGroup() {
-        this.workSet = new WorkSet(ClusterGroupPool.executor());
+        this.workSet = new SafeWorkSet(ClusterGroupPool.executor());
     }
 
     /**
@@ -23,7 +23,7 @@ public abstract class ClusterGroup {
      * @param work 任务实例
      * @return 当前分组实例
      */
-    public final ClusterGroup add(Work work) {
+    public final ClusterGroup add(SafeWork work) {
         Tools.requireNonNull(work, "work");
 
         workSet.add(work);

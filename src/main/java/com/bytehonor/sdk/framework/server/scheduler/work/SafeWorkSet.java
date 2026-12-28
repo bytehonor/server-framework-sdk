@@ -11,25 +11,29 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 
 /**
- * 一组 {@link Work} 的调度生命周期容器：注册、启动（全部调度到所属类型池）、停止。
+ * 一组 {@link SafeWork} 的调度生命周期容器：注册、启动（全部调度到所属类型池）、停止。
+ * <p>
+ * 名称中的 Safe 前缀跟随 {@link SafeWork}，仅表示所装载的任务类型；容器本身不继承
+ * {@link com.bytehonor.sdk.framework.lang.thread.SafeTask}，也不表示线程安全。
+ * </p>
  * 
  * @author lijianqiang
  */
-public final class WorkSet {
+public final class SafeWorkSet {
 
-    private static final Logger LOG = LoggerFactory.getLogger(WorkSet.class);
+    private static final Logger LOG = LoggerFactory.getLogger(SafeWorkSet.class);
 
     private final ScheduledExecutorService executor;
 
-    private final List<Work> works;
+    private final List<SafeWork> works;
 
     private final List<ScheduledFuture<?>> futures;
 
-    public WorkSet(ScheduledExecutorService executor) {
+    public SafeWorkSet(ScheduledExecutorService executor) {
         Tools.requireNonNull(executor, "executor");
 
         this.executor = executor;
-        this.works = new ArrayList<Work>();
+        this.works = new ArrayList<SafeWork>();
         this.futures = new ArrayList<ScheduledFuture<?>>();
     }
 
@@ -38,7 +42,7 @@ public final class WorkSet {
      * 
      * @return 任务列表
      */
-    public List<Work> works() {
+    public List<SafeWork> works() {
         return works;
     }
 
@@ -57,7 +61,7 @@ public final class WorkSet {
      * @param work 任务实例
      * @return 当前容器，便于链式调用
      */
-    public WorkSet add(Work work) {
+    public SafeWorkSet add(SafeWork work) {
         Tools.requireNonNull(work, "work");
 
         works.add(work);
@@ -70,7 +74,7 @@ public final class WorkSet {
     public synchronized void play() {
         stop();
         LOG.info("play works:{}", works.size());
-        for (Work work : works) {
+        for (SafeWork work : works) {
             try {
                 futures.add(work.schedule(executor));
             } catch (Exception e) {

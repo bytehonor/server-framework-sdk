@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
 import com.bytehonor.sdk.framework.server.scheduler.group.ClusterGroup;
-import com.bytehonor.sdk.framework.server.scheduler.work.Work;
+import com.bytehonor.sdk.framework.server.scheduler.work.SafeWork;
 import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
 
 @Tag("slow")
@@ -17,7 +17,7 @@ private static final Logger LOG = LoggerFactory.getLogger(ClusterGroupSchedulerT
     
     @Test
     public void test() {
-        Work task = new Work() {
+        SafeWork task = new SafeWork() {
 
             @Override
             public long intervals() {

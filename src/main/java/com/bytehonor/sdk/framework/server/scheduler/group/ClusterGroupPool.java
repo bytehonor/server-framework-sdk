@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * ClusterGroup 类型专属执行池。
  * <p>
  * 固定 2 条 daemon 线程，承载持有 group 内的全部
- * {@link com.bytehonor.sdk.framework.server.scheduler.work.Work} 执行（组内 work
+ * {@link com.bytehonor.sdk.framework.server.scheduler.work.SafeWork} 执行（组内 work
  * 自带间隔，固定速率调度），类型内共享、与其他类型隔离；不含租约 tick 线程。
  * </p>
  *

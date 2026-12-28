@@ -11,7 +11,7 @@ import org.slf4j.LoggerFactory;
 import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
 import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
-import com.bytehonor.sdk.framework.server.scheduler.work.Work;
+import com.bytehonor.sdk.framework.server.scheduler.work.SafeWork;
 
 
 @Tag("slow")
@@ -42,7 +42,7 @@ public class ClusterGroupTest {
             }
         };
 
-        Work work1 = new Work() {
+        SafeWork work1 = new SafeWork() {
 
             @Override
             public long intervals() {
@@ -59,7 +59,7 @@ public class ClusterGroupTest {
             }
         };
         
-        Work work2 = new Work() {
+        SafeWork work2 = new SafeWork() {
 
             @Override
             public long intervals() {

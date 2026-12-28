@@ -6,7 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.bytehonor.sdk.framework.lang.thread.Sleep;
-import com.bytehonor.sdk.framework.server.scheduler.work.Work;
+import com.bytehonor.sdk.framework.server.scheduler.work.SafeWork;
 
 @Tag("slow")
 public class NodeWorkSchedulerTest {
@@ -15,7 +15,7 @@ public class NodeWorkSchedulerTest {
     
     @Test
     public void test() {
-        Work work = new Work() {
+        SafeWork work = new SafeWork() {
 
             @Override
             public long intervals() {

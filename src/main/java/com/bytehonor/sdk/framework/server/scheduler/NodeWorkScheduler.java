@@ -10,14 +10,14 @@ import com.bytehonor.sdk.framework.lang.constant.TimeConstants;
 import com.bytehonor.sdk.framework.lang.core.Tools;
 import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 import com.bytehonor.sdk.framework.server.scheduler.work.NodeWorkPool;
-import com.bytehonor.sdk.framework.server.scheduler.work.Work;
-import com.bytehonor.sdk.framework.server.scheduler.work.WorkSet;
+import com.bytehonor.sdk.framework.server.scheduler.work.SafeWork;
+import com.bytehonor.sdk.framework.server.scheduler.work.SafeWorkSet;
 
 /**
  * <pre>
  * NodeWork 调度器：单机任务，每个节点各自执行
  * 
- * 无独立 tick，Work 通过自身 intervals() 在 NodeWorkPool（2 条线程）上固定速率执行
+ * 无独立 tick，SafeWork 通过自身 intervals() 在 NodeWorkPool（2 条线程）上固定速率执行
  * 
  * </pre>
  * 
@@ -30,10 +30,10 @@ public final class NodeWorkScheduler {
     private static final long DELAYS = TimeConstants.SECOND * 2;
     private static final AtomicBoolean STARTED = new AtomicBoolean(false);
 
-    private final WorkSet workSet;
+    private final SafeWorkSet workSet;
 
     private NodeWorkScheduler() {
-        this.workSet = new WorkSet(NodeWorkPool.executor());
+        this.workSet = new SafeWorkSet(NodeWorkPool.executor());
     }
 
     private static class LazyHolder {
@@ -73,7 +73,7 @@ public final class NodeWorkScheduler {
         private Starter() {
         }
 
-        public Starter add(Work work) {
+        public Starter add(SafeWork work) {
             Tools.requireNonNull(work, "work");
 
             self().workSet.add(work);

@@ -10,14 +10,14 @@ import com.bytehonor.sdk.framework.lang.thread.Sleep;
 import com.bytehonor.sdk.framework.server.scheduler.NodeWorkScheduler;
 
 @Tag("slow")
-public class WorkTest {
+public class SafeWorkTest {
 
-    private static final Logger LOG = LoggerFactory.getLogger(WorkTest.class);
+    private static final Logger LOG = LoggerFactory.getLogger(SafeWorkTest.class);
 
     @Test
     public void test() {
 
-        Work work1 = new Work() {
+        SafeWork work1 = new SafeWork() {
 
             @Override
             public long intervals() {
@@ -32,7 +32,7 @@ public class WorkTest {
 
             }
         };
-        Work work2 = new Work() {
+        SafeWork work2 = new SafeWork() {
 
             @Override
             public long intervals() {

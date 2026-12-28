@@ -13,12 +13,16 @@ import com.bytehonor.sdk.framework.lang.thread.SafeTask;
 
 /**
  * 可被调度线程池循环执行的任务基类，由 NodeWork 与 ClusterGroup 共用。
+ * <p>
+ * 继承 {@link SafeTask}：{@link #handle()} 中抛出的异常仅记录日志、不向外抛出。
+ * 名称中的 Safe 只表示这层异常兜底（与 SafeTask 同义），不表示线程安全或幂等。
+ * </p>
  * 
  * @author lijianqiang
  */
-public abstract class Work extends SafeTask {
+public abstract class SafeWork extends SafeTask {
 
-    private static final Logger LOG = LoggerFactory.getLogger(Work.class);
+    private static final Logger LOG = LoggerFactory.getLogger(SafeWork.class);
 
     /**
      * 返回任务循环间隔（毫秒）。

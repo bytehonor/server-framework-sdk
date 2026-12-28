@@ -8,8 +8,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * NodeWork 类型专属调度池。
  * <p>
- * 固定 2 条 daemon 定时线程，类型内所有单机 {@link Work} 共享，与其他类型隔离。
- * 每个 Work 自带 {@link Work#intervals()} 间隔，不需要独立的 tick 线程。
+ * 固定 2 条 daemon 定时线程，类型内所有单机 {@link SafeWork} 共享，与其他类型隔离。
+ * 每个 SafeWork 自带 {@link SafeWork#intervals()} 间隔，不需要独立的 tick 线程。
  * </p>
  *
  * @author lijianqiang

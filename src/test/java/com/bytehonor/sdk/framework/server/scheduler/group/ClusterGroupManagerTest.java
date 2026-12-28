@@ -12,7 +12,7 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 
 import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocker;
-import com.bytehonor.sdk.framework.server.scheduler.work.Work;
+import com.bytehonor.sdk.framework.server.scheduler.work.SafeWork;
 
 /**
  * 集群组租约测试：覆盖重启接管、被抢后停止本地 works 并允许重新竞争、key 过期占回、占回竞态。
@@ -52,7 +52,7 @@ public class ClusterGroupManagerTest {
         }
     }
 
-    private static class CountingWork extends Work {
+    private static class CountingWork extends SafeWork {
 
         final AtomicInteger runs = new AtomicInteger(0);
 
@@ -67,7 +67,7 @@ public class ClusterGroupManagerTest {
         }
     }
 
-    private static ClusterGroup group(String subject, Work work) {
+    private static ClusterGroup group(String subject, SafeWork work) {
         ClusterGroup group = new ClusterGroup() {
 
             @Override
