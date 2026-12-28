@@ -1,0 +1,2 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+com.bytehonor.sdk.framework.server.env.ServerDefaultsEnvironmentPostProcessor

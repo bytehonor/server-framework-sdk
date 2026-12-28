@@ -14,10 +14,12 @@
 | 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | 待讨论 |
 | 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 讨论中：5.1 已实施；5.6 确认不改；5.2 三类三池已实施（SDK 工作区）；5.3/5.4 P2，5.5/5.7 P3 待讨论 |
 | 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | 待讨论 |
-| 7 | 打包与测试：库内 `application.properties`、依赖边界、Feign 死配置、长睡眠测试 | 低风险，可先做测试 Tag | 部分解决：测试 Tag 已做 |
+| 7 | 打包与测试：库内 `application.properties`、依赖边界、Feign 死配置、长睡眠测试 | 低风险，可先做测试 Tag | **已解决**：7.4 测试 Tag、7.5 文档、7.2 依赖边界定调（保持 implementation）；7.1 改 `ServerDefaultsEnvironmentPostProcessor` 默认属性；7.3 Feign 接入 selector（`@ConditionalOnClass` 保护）；另合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration` |
 | 8 | scheduler 重构（阶段一）：三类任务标准化命名 + 三类三池 | plan / 单机 work / 集群 group 分包改名，后续各类型独立线程池 | 阶段一命名完成并同步 16 个 server（SDK 2.7.0）；阶段二三类三池已实施（SDK 工作区，待发版后同步 server 版本号） |
 
 > **2026-12-26 更新**：已实施 5.3（单 plan 异常隔离、同名 15 秒锁短时防抖去重、提交成功即记录、提交异常吞掉记日志）、5.4（`plan not found: <name>` / 重名 fail-fast）、5.5（随 `lang-framework-sdk:0.11.0` 已改原子 `putIfAbsent`，仅剩 `health-monitor-server` 单节点确认）、5.7（builder 立即校验、不可变视图、`days`+`weeks` 互斥保护）、6.1（未知字段先丢弃、拒绝 `asc/desc/between`）、6.3（`required*` 改抛 `IllegalArgumentException("missing parameter: <key>")`、`RequestParamMap` 有序）、7.5（README/doc 清理）。6.2、7.1、7.2、7.3、4、8 剩余项仍待确认。
+>
+> **2026-12-28 更新**：7.2 依赖边界确认（顶级 SDK，`spring-*` 保持 `implementation`）；7.3 Feign 自动装配接入 selector（`@ConditionalOnClass` 保护、节点空值保护、删空实现）；7.1 改为 `ServerDefaultsEnvironmentPostProcessor` 提供默认属性（删库内 `application.properties`）；合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration`。待处理剩：4（启动生命周期）、6.2（IP 取值）、8.6.3/8.6.4（方法级重命名、服务端 locker 类名）、5.5 剩余（health-monitor 单节点确认）、9 个 server 升 2.8.0。
 
 ---
 
@@ -331,9 +333,17 @@
 - **7.2 `build.gradle`**：`spring-webmvc`、`spring-boot-*`、`feign-core` 是 `implementation` 但出现在公开 API 签名中；版本硬编码无 BOM；`spring-boot-health`、`spring-boot-actuator`、`configuration-processor` 未见使用；`@AutoConfigureAfter` 对这些通过 ImportSelector 导入的普通 `@Configuration` 不生效；没有 `AutoConfiguration.imports`。
 - **7.3 Feign 配置未接入**：`ServerFeignConfiguration` 未被两个 ImportSelector 引入，全仓库无引用；`FeignResponseInterceptor` 是空实现且未注册；`X-Server` 头从未发送，`RequestSession.getServer()` 无调用方。
 - **7.4 测试**：8 个测试类含长睡眠且没有 `@Tag`，而 `build.gradle` 默认排除 `slow` 标签：`ScheduleTaskPoolExecutorTest` 睡 1 小时、`ServerWorkTest`/`ClusterGroupTest` 各 20 分钟、`SpringPlanSchedulerTest` 约 17 分钟、`SchedulerUtilsTest` 循环睡眠、其余 7~60 秒；默认 `./gradlew test` 实际无法快速完成。缺少 Advisor 层与上下文层的测试。**（已处理：8 个测试类已补 `@Tag("slow")`，默认 `./gradlew test` 约 1 秒完成）**
-- **7.5 文档**：README 一行；`doc/README.md` 是无关 SQL DDL 与依赖片段。
+- **7.5 文档**：README 一行；`doc/README.md` 是无关 SQL DDL 与依赖片段。**（已处理：README / doc 已整理）**
 
-**待确认：** 7.4 的 `@Tag("slow")` 与 7.1/7.2 的低风险调整是否可以先做（不改变业务行为）。
+**7.1 实施（2026-12-28）**：删除库内 `application.properties`，改为 `ServerDefaultsEnvironmentPostProcessor`（`META-INF/spring.factories` 注册，`addLast` 最低优先级默认属性 `spring.web.resources.add-mappings=false`，应用配置可覆盖）。原因：应用自己的 `application.properties` 会遮蔽 jar 内同名文件，库内配置实际不生效（17 个 server 都有自己的 application.properties）。新增 `ServerDefaultsEnvironmentPostProcessorTest`。
+
+**7.2 结论（2026-12-28）**：`server-framework-sdk` 是顶级 SDK、不被其他 SDK 依赖，`spring-*` 保持 `implementation`、版本跟随 server 项目；版本硬编码、`@AutoConfigureAfter` 冗余保持现状（不引入 BOM）。
+
+**7.3 实施（2026-12-28）**：`ServerStandardImportSelector` 引入 `ServerFeignConfiguration`；`ServerFeignConfiguration` 加 `@ConditionalOnClass(name = "feign.RequestInterceptor")`（未用 OpenFeign 的 server 自动跳过）并移除无效的 `@AutoConfigureAfter`；`FeignRequestInterceptor` 在 `ServerContext` 未初始化（id 为空）时不附加头；删除空实现 `FeignResponseInterceptor`。新增 `FeignRequestInterceptorTest`。
+
+**7.6 自动装配合并（2026-12-28）**：`SpringStandardAutoConfiguration` 合并进 `SpringServerAutoConfiguration`（ServerBeautify 模式已删除，拆分理由不再存在）；`ServerStandardImportSelector` 只返回 `SpringServerAutoConfiguration` + `ServerFeignConfiguration`。
+
+**待确认：** 无（7 节已全部处理，待发版验证）。
 
 ---
 
