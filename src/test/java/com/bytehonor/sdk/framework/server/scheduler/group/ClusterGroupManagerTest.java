@@ -40,7 +40,7 @@ public class ClusterGroupManagerTest {
         }
 
         @Override
-        public String which(String key) {
+        public String owner(String key) {
             return keys.get(key);
         }
 
@@ -71,7 +71,7 @@ public class ClusterGroupManagerTest {
         ClusterGroup group = new ClusterGroup() {
 
             @Override
-            public String subject() {
+            public String name() {
                 return subject;
             }
         };
@@ -114,7 +114,7 @@ public class ClusterGroupManagerTest {
         factory.add(group("subject-1", work));
         factory.init("server-a", locker);
         try {
-            factory.play();
+            factory.tick();
 
             assertEquals("subject-1", factory.currentSubject());
             assertTrue(locker.expireCalls.get() >= 1);
@@ -132,20 +132,20 @@ public class ClusterGroupManagerTest {
         factory.add(group("subject-1", work));
         factory.init("server-a", locker);
         try {
-            factory.play();
+            factory.tick();
             assertEquals("subject-1", factory.currentSubject());
             waitUntil(() -> work.runs.get() >= 1, 1500L);
 
             // 其他节点接管租约
             locker.keys.put("subject-1", "server-b");
-            factory.play();
+            factory.tick();
 
             assertEquals("", factory.currentSubject());
             assertWorksStopped(work);
 
             // 对方释放后，下一轮可重新竞争
             locker.keys.remove("subject-1");
-            factory.play();
+            factory.tick();
             assertEquals("subject-1", factory.currentSubject());
             waitUntil(() -> work.runs.get() >= 1, 1500L);
         } finally {
@@ -161,13 +161,13 @@ public class ClusterGroupManagerTest {
         factory.add(group("subject-1", work));
         factory.init("server-a", locker);
         try {
-            factory.play();
+            factory.tick();
             waitUntil(() -> work.runs.get() >= 1, 1500L);
             int before = work.runs.get();
 
             // 模拟 key 恰好过期（Redis 重启/过期/续约静默失败），但没有其他节点持有
             locker.keys.remove("subject-1");
-            factory.play();
+            factory.tick();
 
             assertEquals("subject-1", factory.currentSubject());
             assertEquals("server-a", locker.keys.get("subject-1"));
@@ -185,13 +185,13 @@ public class ClusterGroupManagerTest {
         factory.add(group("subject-1", work));
         factory.init("server-a", locker);
         try {
-            factory.play();
+            factory.tick();
             waitUntil(() -> work.runs.get() >= 1, 1500L);
 
             // key 过期，keepAlive 读到 which=null 后、lock 前被其他节点抢走
             locker.keys.remove("subject-1");
             locker.stealBeforeNextLock.set(true);
-            factory.play();
+            factory.tick();
 
             assertEquals("", factory.currentSubject());
             assertEquals("server-b", locker.keys.get("subject-1"));

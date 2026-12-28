@@ -31,11 +31,11 @@ public abstract class ClusterGroup {
     }
 
     /**
-     * 返回当前任务组的主题标识。
+     * 返回当前任务组的名称（集群组租约的 key）。
      * 
-     * @return 主题标识
+     * @return 组名
      */
-    public abstract String subject();
+    public abstract String name();
 
     /**
      * 启动当前分组内的全部任务。

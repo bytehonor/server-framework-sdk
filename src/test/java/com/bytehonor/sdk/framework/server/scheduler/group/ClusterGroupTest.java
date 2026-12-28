@@ -32,7 +32,7 @@ public class ClusterGroupTest {
             }
 
             @Override
-            public String which(String key) {
+            public String owner(String key) {
                 return map.get(key);
             }
 
@@ -79,7 +79,7 @@ public class ClusterGroupTest {
         ClusterGroup group = new ClusterGroup() {
 
             @Override
-            public String subject() {
+            public String name() {
                 return "ClusterWork1";
             }
             
@@ -92,7 +92,7 @@ public class ClusterGroupTest {
         factory.add(group);
         factory.init("testname", locker);
         
-        factory.play();
+        factory.tick();
 
         Sleep.millis(TimeConstants.MINUTE * 20);
     }

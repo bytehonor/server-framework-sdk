@@ -74,7 +74,7 @@ public final class ClusterGroupScheduler {
             LOG.warn("competitor empty");
             return;
         }
-        manager.play();
+        manager.tick();
     }
 
     public static Starter starter(String server, ClusterGroupLocker locker) {

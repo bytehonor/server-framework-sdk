@@ -34,7 +34,7 @@ private static final Logger LOG = LoggerFactory.getLogger(ClusterGroupSchedulerT
         ClusterGroup group = new ClusterGroup() {
 
             @Override
-            public String subject() {
+            public String name() {
                 return "ClusterGroup";
             }
             
@@ -51,7 +51,7 @@ private static final Logger LOG = LoggerFactory.getLogger(ClusterGroupSchedulerT
             }
             
             @Override
-            public String which(String key) {
+            public String owner(String key) {
                 return server;
             }
             

@@ -22,9 +22,9 @@ import com.bytehonor.sdk.framework.server.scheduler.group.lock.ClusterGroupLocke
  * </p>
  * <ul>
  * <li>获取：优先 {@code lock} 抢占；抢占失败但 Redis 中仍是本节点 id（同节点重启遗留租约）时直接接管并续约；</li>
- * <li>续约：{@code which == server} 时续约；{@code which == null}（key 过期但未被别人拿走）时当场
+ * <li>续约：{@code owner == server} 时续约；{@code owner == null}（key 过期但未被别人拿走）时当场
  * {@code lock} 原子占回，不停止 works；</li>
- * <li>失锁：{@code which} 为其他节点（或占回失败）时停止本地已调度的 works、清空 {@code subject}，
+ * <li>失锁：{@code owner} 为其他节点（或占回失败）时停止本地已调度的 works、清空 {@code subject}，
  * 下一轮 tick 自由竞争，避免与新持有者重复执行。</li>
  * </ul>
  *
@@ -59,16 +59,19 @@ public final class ClusterGroupManager {
     public ClusterGroupManager add(ClusterGroup group) {
         Tools.requireNonNull(group, "group");
 
-        LOG.info("add subject:{}", group.subject());
+        LOG.info("add subject:{}", group.name());
 
-        if (StringKit.isEmpty(group.subject()) == false) {
+        if (StringKit.isEmpty(group.name()) == false) {
             groups.add(group);
         }
 
         return this;
     }
 
-    public void play() {
+    /**
+     * 一次调度 tick：准备校验 → 抢占/接管 group → 续约或失锁释放 → 空闲检查。
+     */
+    public void tick() {
         prepare();
         findWork();
         keepAlive();
@@ -96,7 +99,7 @@ public final class ClusterGroupManager {
         }
 
         for (ClusterGroup group : groups) {
-            String candidate = group.subject();
+            String candidate = group.name();
             if (locker.lock(candidate, server, locks)) {
                 // 只启动一次
                 gotThenStart(group);
@@ -104,7 +107,7 @@ public final class ClusterGroupManager {
             }
 
             // 抢占失败但租约仍是本节点 id：同节点重启后 Redis 未过期的遗留租约，直接接管并续约，避免等 TTL 过期
-            if (Tools.equals(locker.which(candidate), server)) {
+            if (Tools.equals(locker.owner(candidate), server)) {
                 LOG.info("reuse owned subject:{}, server:{}", candidate, server);
                 gotThenStart(group);
                 locker.expireAt(candidate, System.currentTimeMillis() + locks);
@@ -114,7 +117,7 @@ public final class ClusterGroupManager {
     }
 
     private void gotThenStart(ClusterGroup group) {
-        subject = group.subject();
+        subject = group.name();
         LOG.info("gotAndStart subject:{}, server:{}", subject, server);
         group.start();
     }
@@ -126,25 +129,25 @@ public final class ClusterGroupManager {
             return;
         }
 
-        String which = locker.which(current);
-        if (Tools.equals(which, server)) {
+        String owner = locker.owner(current);
+        if (Tools.equals(owner, server)) {
             LOG.info("server:{} keepAlive success:{}, subject:{}", server, true, current);
             locker.expireAt(current, System.currentTimeMillis() + locks);
             return;
         }
 
-        if (StringKit.isEmpty(which)) {
+        if (StringKit.isEmpty(owner)) {
             // key 恰好过期（Redis 重启/过期/续约静默失败且未被其他节点拿走）：当场原子占回，不停止 works
             if (locker.lock(current, server, locks)) {
                 LOG.warn("server:{} keepAlive reacquire expired subject:{}", server, current);
                 return;
             }
             // 占回失败说明检查与抢锁之间已被其他节点抢走
-            which = locker.which(current);
+            owner = locker.owner(current);
         }
 
         // 已被其他节点持有：停止本地 works、清空 subject，下一轮 tick 自由竞争
-        LOG.warn("server:{} lost subject:{}, which:{}, stop local works", server, current, which);
+        LOG.warn("server:{} lost subject:{}, owner:{}, stop local works", server, current, owner);
         release(current);
     }
 
@@ -154,8 +157,8 @@ public final class ClusterGroupManager {
         }
 
         for (ClusterGroup group : groups) {
-            if (StringKit.isEmpty(locker.which(group.subject()))) {
-                LOG.warn("server:{} checkIdle subject:{} no worker", server, group.subject());
+            if (StringKit.isEmpty(locker.owner(group.name()))) {
+                LOG.warn("server:{} checkIdle subject:{} no worker", server, group.name());
             }
         }
     }
@@ -168,7 +171,7 @@ public final class ClusterGroupManager {
     void release(String current) {
         subject = "";
         for (ClusterGroup group : groups) {
-            if (current.equals(group.subject()) == false) {
+            if (current.equals(group.name()) == false) {
                 continue;
             }
             try {

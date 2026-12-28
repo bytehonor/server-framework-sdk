@@ -19,7 +19,7 @@
 
 > **2026-12-26 更新**：已实施 5.3（单 plan 异常隔离、同名 15 秒锁短时防抖去重、提交成功即记录、提交异常吞掉记日志）、5.4（`plan not found: <name>` / 重名 fail-fast）、5.5（随 `lang-framework-sdk:0.11.0` 已改原子 `putIfAbsent`，仅剩 `health-monitor-server` 单节点确认）、5.7（builder 立即校验、不可变视图、`days`+`weeks` 互斥保护）、6.1（未知字段先丢弃、拒绝 `asc/desc/between`）、6.3（`required*` 改抛 `IllegalArgumentException("missing parameter: <key>")`、`RequestParamMap` 有序）、7.5（README/doc 清理）。6.2、7.1、7.2、7.3、4、8 剩余项仍待确认。
 >
-> **2026-12-28 更新**：7.2 依赖边界确认（顶级 SDK，`spring-*` 保持 `implementation`）；7.3 Feign 自动装配接入 selector（`@ConditionalOnClass` 保护、节点空值保护、删空实现）；7.1 改为 `ServerDefaultsEnvironmentPostProcessor` 提供默认属性（删库内 `application.properties`）；合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration`。待处理剩：4（启动生命周期）、6.2（IP 取值）、8.6.3/8.6.4（方法级重命名、服务端 locker 类名）、5.5 剩余（health-monitor 单节点确认）、9 个 server 升 2.8.0。
+> **2026-12-28 更新**：7.2 依赖边界确认（顶级 SDK，`spring-*` 保持 `implementation`）；7.3 Feign 自动装配接入 selector（`@ConditionalOnClass` 保护、节点空值保护、删空实现）；7.1 改为 `ServerDefaultsEnvironmentPostProcessor` 提供默认属性（删库内 `application.properties`）；合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration`。待处理剩：4（启动生命周期）、6.2（IP 取值）、 8.6.4（服务端 locker 类名）、5.5 剩余（health-monitor 单节点确认）、9 个 server 升 2.8.0。
 
 ---
 
@@ -442,7 +442,7 @@
 
 1. `ServerWorkScheduler` → `NodeWorkScheduler`、`ServerWorkFactory` → `WorkSet`、`SpringPlanPoolExecutor` → `CronPlanPool`：**已确认并实施**（领域名 `CronPlan` / `NodeWork` / `ClusterGroup` 确定后按类型前缀统一）。
 2. `TimeGroup` / `TimeCron` 及 `plan.time` 包不动：阶段一按此处理（未改）。
-3. 方法级重命名（`subject()`→`name()`、`which()`→`owner()`、`lock()`→`tryLock()`、`play()`→`start()`/`tick()`）：**顺延到阶段二**，阶段一未改。
+3. 方法级重命名：**2026-12-28 部分实施**：`ClusterGroup.subject()`→`name()`、`ClusterGroupLocker.which()`→`owner()`、`ClusterGroupManager.play()`→`tick()` 已改（SDK + crypto-bridge/crypto-crawler）；`lock()`→`tryLock()` 确认不改（保留 `lock`）；`SafeWorkSet.play()` / `CronPlanScheduler.play()` 保留。
 4. 服务端 `RedisTaskLocker` → `RedisPlanLocker`、`RedisWorkLocker` → `RedisClusterGroupLocker`：阶段一不同步改，服务端仅改 `extends/implements` 的基类/接口；可选清理见 8.4。
 5. `SchedulerController` 改名 `PlanAdminController`：暂不做。
 
