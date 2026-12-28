@@ -13,13 +13,13 @@
 | 3 | 响应包装与异常映射（类级注解、String 返回、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 已解决：3A、3B、3C、3D、3F 按 3.4 实施；3E 搁置；ServerBeautify 线已按 3.5 清理 |
 | 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | 待讨论 |
 | 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 讨论中：5.1 已实施；5.6 确认不改；5.2 三类三池已实施（SDK 工作区）；5.3/5.4 P2，5.5/5.7 P3 待讨论 |
-| 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | 待讨论 |
+| 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | **已解决**：6.1、6.3 已改；6.2 已确认不改实现（网关 nginx `Request-Ip` 覆盖写入，与 getIp 实现匹配），仅补 Javadoc |
 | 7 | 打包与测试：库内 `application.properties`、依赖边界、Feign 死配置、长睡眠测试 | 低风险，可先做测试 Tag | **已解决**：7.4 测试 Tag、7.5 文档、7.2 依赖边界定调（保持 implementation）；7.1 改 `ServerDefaultsEnvironmentPostProcessor` 默认属性；7.3 Feign 接入 selector（`@ConditionalOnClass` 保护）；另合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration` |
 | 8 | scheduler 重构（阶段一）：三类任务标准化命名 + 三类三池 | plan / 单机 work / 集群 group 分包改名，后续各类型独立线程池 | 阶段一命名完成并同步 16 个 server（SDK 2.7.0）；阶段二三类三池已实施并发布（2.8.0）；SafeWork 改名（2.8.0）；方法级重命名（2.9.0）；8.6.4 服务端 locker 类名统一完成 |
 
 > **2026-12-26 更新**：已实施 5.3（单 plan 异常隔离、同名 15 秒锁短时防抖去重、提交成功即记录、提交异常吞掉记日志）、5.4（`plan not found: <name>` / 重名 fail-fast）、5.5（随 `lang-framework-sdk:0.11.0` 已改原子 `putIfAbsent`，仅剩 `health-monitor-server` 单节点确认）、5.7（builder 立即校验、不可变视图、`days`+`weeks` 互斥保护）、6.1（未知字段先丢弃、拒绝 `asc/desc/between`）、6.3（`required*` 改抛 `IllegalArgumentException("missing parameter: <key>")`、`RequestParamMap` 有序）、7.5（README/doc 清理）。6.2、7.1、7.2、7.3、4、8 剩余项仍待确认。
 >
-> **2026-12-28 更新**：7.2 依赖边界确认（顶级 SDK，`spring-*` 保持 `implementation`）；7.3 Feign 自动装配接入 selector（`@ConditionalOnClass` 保护、节点空值保护、删空实现）；7.1 改为 `ServerDefaultsEnvironmentPostProcessor` 提供默认属性（删库内 `application.properties`）；合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration`。8.6.4 服务端 locker 类名统一（`RedisTaskLocker`→`RedisPlanLocker` ×3、`RedisWorkLocker`→`RedisClusterGroupLocker`、crypto-crawler 无引用 locker 删除）；方法级重命名（2.9.0：`subject()`→`name()`、`which()`→`owner()`、`play()`→`tick()`）。待处理剩：4（启动生命周期）、6.2（IP 取值）、5.5 剩余（health-monitor 单节点确认）、9 个 server 升 2.8.0。
+> **2026-12-28 更新**：7.2 依赖边界确认（顶级 SDK，`spring-*` 保持 `implementation`）；7.3 Feign 自动装配接入 selector（`@ConditionalOnClass` 保护、节点空值保护、删空实现）；7.1 改为 `ServerDefaultsEnvironmentPostProcessor` 提供默认属性（删库内 `application.properties`）；合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration`。8.6.4 服务端 locker 类名统一（`RedisTaskLocker`→`RedisPlanLocker` ×3、`RedisWorkLocker`→`RedisClusterGroupLocker`、crypto-crawler 无引用 locker 删除）；方法级重命名（2.9.0：`subject()`→`name()`、`which()`→`owner()`、`play()`→`tick()`）；`SafeWorkSet.play()`→`start()`；6.2 已确认不改实现（网关 nginx `Request-Ip` 覆盖写入，与 `getIp` 实现匹配，仅补 Javadoc）。待处理剩：4（启动生命周期）、5.5 剩余（health-monitor 单节点确认）、9 个 server 升 2.8.0。
 
 ---
 
@@ -322,7 +322,7 @@
 ## 6. 请求解析其他项
 
 - **6.1 `RequestFilter` 校验顺序与操作符**：当前先校验操作符再判断字段是否存在 → 请求里带未知参数且含 `__`（如 `utm__source=x`）会抛 400；`ValueOperator` 的 `asc`/`desc`/`between` 可通过 `codeOf` 进入过滤链路，`asc/desc` 在 SQL 渲染层抛 `no sql for operator`，`between` 渲染成单占位符非法 SQL。建议：字段不存在先丢弃；过滤场景显式拒绝 `asc/desc/between`。
-- **6.2 `RequestSession.getIp`**：优先读 `Request-Ip`，其次无 `X-Forwarded-For` 处理，直接 `getRemoteAddr()`。影响面：`RequestSession.getIp` 共 39 处调用；在 server / web 的 Java/JS 代码里**未搜到任何写入 `Request-Ip` 或 `X-Forwarded-For` 的地方**，因此当前实际取到的基本都是 `getRemoteAddr()`，伪造风险取决于外部网关是否注入该头。需确认网关的实际行为后再决定是否改（也可能保持不动，仅加注释）。
+- **6.2 `RequestSession.getIp`（2026-12-28 已确认，不改实现，仅补 Javadoc）**：优先读 `Request-Ip`，否则 `getRemoteAddr()`。已核对网关 nginx 配置（`cloud-gateway-server/nginx/api.bytehonor.com.conf`）：`proxy_set_header Request-Ip $remote_addr;`（覆盖客户端同名头，不可伪造）+ `X-Forwarded-For $proxy_add_x_forwarded_for`（值可被客户端污染，不使用）；gateway 透传请求头。实现与配置匹配，无需修改；安全前提：server / gateway 端口只对内网开放。已在 `RequestSession.getIp` 补 Javadoc 说明。
 - **6.3 小项**：`RequestGetter.required()` 缺失时抛 `NullPointerException(key)`（被 `ErrorConverter` 变成 `message=参数名` 的 400）；`RequestGetter.map` 对同名多值参数只取第一个；`RequestParamMap` 用 `HashMap` 与注释“有序容器”不符；`RequestFilter` 丢弃空字符串过滤值（无法按空串查询）。
 
 ---
