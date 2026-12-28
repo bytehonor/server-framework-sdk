@@ -253,7 +253,7 @@
   | | BinanceCookieWork | 1h | HTTP |
   | access-proxy | NewsItemCacheBuildWork | 30m | 遍历所有新闻频道逐个 HTTP 抓取 |
   | crypto-hedge | SignalProfileCacheWork | 19m | DB/cache init |
-  | stock-monitor | SignalProfileCacheWork / AssetProfileCacheWork | 21m / 5h | DB/cache init |
+  | stock-hedge | SignalProfileCacheWork / AssetProfileCacheWork | 21m / 5h | DB/cache init |
   | stock-source | AssetProfileCacheWork | 5h | DB/cache init |
   | media-monitor | LexiconCacheWork | 7h | cache init |
 
@@ -357,7 +357,7 @@
 | 类型 | 入口类（现名） | 使用它的 server | 相关实现类 | 服务端引用规模 |
 | --- | --- | --- | --- | --- |
 | a plan | `scheduler.SpringPlanScheduler` | 14 个（含 spring-demo） | 96 个 `AbstractSpringPlan` 子类；14 个 `SpringPlanLocker` 子类（`RedisPlanLocker` / `RedisTaskLocker`） | 96 个 plan 文件 + 14 个启动类 + 14 个 locker 类 |
-| b 单机 work | `scheduler.ServerWorkScheduler` | 7 个：access-proxy、crypto-bridge、crypto-crawler、crypto-hedge、media-monitor、stock-monitor、stock-source | 18 个 `ServerWork` 子类（crypto-bridge 10 个） | 18 个 work/测试文件 + 9 个入口引用文件（7 启动类 + 2 测试） |
+| b 单机 work | `scheduler.ServerWorkScheduler` | 7 个：access-proxy、crypto-bridge、crypto-crawler、crypto-hedge、media-monitor、stock-hedge、stock-source | 18 个 `ServerWork` 子类（crypto-bridge 10 个） | 18 个 work/测试文件 + 9 个入口引用文件（7 启动类 + 2 测试） |
 | c 集群 group | `scheduler.ClusterGroupScheduler` | 1 个：crypto-bridge（3 个 group：Binance/Okx/Cex，共 10 个 work） | 3 个 `ClusterGroup` 子类；`SpringWorkLocker` 服务端实现 2 处（crypto-bridge、crypto-crawler） | 3 个 group 类 + 2 个 locker 类 |
 
 > 补充：crypto-crawler 的 `RedisPlanLocker` / `RedisWorkLocker` 在项目内无任何引用（其 `SchedulerStarter` 只用单机 work），属遗留代码。
