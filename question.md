@@ -11,15 +11,15 @@
 | 1 | HTTP `limit=-1` 触发全量查询（jdbc 侧存在有意设计的“不分页”能力） | 只收口 HTTP 边界，先确认是否有人依赖 | **已解决**：只改 `RequestPager`，非正数回退默认值，上限 1000 |
 | 2 | `ServerContext.env` 未赋值导致 `SpringServer.property()` 必 NPE | 只补一行赋值，其余加固拆开 | **已解决**：`init` 补 `self().env = env;` |
 | 3 | 响应包装与异常映射（类级注解、String 返回、`/error` 变成功、错误码/消息） | 分 5 个子项，先定平台 HTTP 契约 | 已解决：3A、3B、3C、3D、3F 按 3.4 实施；3E 搁置；ServerBeautify 线已按 3.5 清理 |
-| 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | 待讨论 |
-| 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | 讨论中：5.1 已实施；5.6 确认不改；5.2 三类三池已实施（SDK 工作区）；5.3/5.4 P2，5.5/5.7 P3 待讨论 |
+| 4 | 启动生命周期（异步 starter、500ms、吞异常、无关闭清理） | 拆成最小改动 | **搁置**（2026-12-28 用户确认暂缓） |
+| 5 | 调度器：集群失租约、公共定时池、防重入、记录时机、本地锁、管理端点 | 逐项单列 | **已解决**：5.1 已实施；5.6 确认不改；5.2 三类三池已实施（2.8.0）；5.3/5.4/5.5/5.7 已实施；5.5 剩余 health-monitor 单节点（2026-12-28 确认单节点） |
 | 6 | 请求解析：过滤操作符校验、IP 取值、参数异常风格 | 低优先级 | **已解决**：6.1、6.3 已改；6.2 已确认不改实现（网关 nginx `Request-Ip` 覆盖写入，与 getIp 实现匹配），仅补 Javadoc |
 | 7 | 打包与测试：库内 `application.properties`、依赖边界、Feign 死配置、长睡眠测试 | 低风险，可先做测试 Tag | **已解决**：7.4 测试 Tag、7.5 文档、7.2 依赖边界定调（保持 implementation）；7.1 改 `ServerDefaultsEnvironmentPostProcessor` 默认属性；7.3 Feign 接入 selector（`@ConditionalOnClass` 保护）；另合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration` |
 | 8 | scheduler 重构（阶段一）：三类任务标准化命名 + 三类三池 | plan / 单机 work / 集群 group 分包改名，后续各类型独立线程池 | 阶段一命名完成并同步 16 个 server（SDK 2.7.0）；阶段二三类三池已实施并发布（2.8.0）；SafeWork 改名（2.8.0）；方法级重命名（2.9.0）；8.6.4 服务端 locker 类名统一完成 |
 
 > **2026-12-26 更新**：已实施 5.3（单 plan 异常隔离、同名 15 秒锁短时防抖去重、提交成功即记录、提交异常吞掉记日志）、5.4（`plan not found: <name>` / 重名 fail-fast）、5.5（随 `lang-framework-sdk:0.11.0` 已改原子 `putIfAbsent`，仅剩 `health-monitor-server` 单节点确认）、5.7（builder 立即校验、不可变视图、`days`+`weeks` 互斥保护）、6.1（未知字段先丢弃、拒绝 `asc/desc/between`）、6.3（`required*` 改抛 `IllegalArgumentException("missing parameter: <key>")`、`RequestParamMap` 有序）、7.5（README/doc 清理）。6.2、7.1、7.2、7.3、4、8 剩余项仍待确认。
 >
-> **2026-12-28 更新**：7.2 依赖边界确认（顶级 SDK，`spring-*` 保持 `implementation`）；7.3 Feign 自动装配接入 selector（`@ConditionalOnClass` 保护、节点空值保护、删空实现）；7.1 改为 `ServerDefaultsEnvironmentPostProcessor` 提供默认属性（删库内 `application.properties`）；合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration`。8.6.4 服务端 locker 类名统一（`RedisTaskLocker`→`RedisPlanLocker` ×3、`RedisWorkLocker`→`RedisClusterGroupLocker`、crypto-crawler 无引用 locker 删除）；方法级重命名（2.9.0：`subject()`→`name()`、`which()`→`owner()`、`play()`→`tick()`）；`SafeWorkSet.play()`→`start()`；6.2 已确认不改实现（网关 nginx `Request-Ip` 覆盖写入，与 `getIp` 实现匹配，仅补 Javadoc）。待处理剩：4（启动生命周期）、5.5 剩余（health-monitor 单节点确认）、9 个 server 升 2.8.0。
+> **2026-12-28 更新**：7.2 依赖边界确认（顶级 SDK，`spring-*` 保持 `implementation`）；7.3 Feign 自动装配接入 selector（`@ConditionalOnClass` 保护、节点空值保护、删空实现）；7.1 改为 `ServerDefaultsEnvironmentPostProcessor` 提供默认属性（删库内 `application.properties`）；合并 `SpringStandardAutoConfiguration` 进 `SpringServerAutoConfiguration`。8.6.4 服务端 locker 类名统一（`RedisTaskLocker`→`RedisPlanLocker` ×3、`RedisWorkLocker`→`RedisClusterGroupLocker`、crypto-crawler 无引用 locker 删除）；方法级重命名（2.9.0：`subject()`→`name()`、`which()`→`owner()`、`play()`→`tick()`）；`SafeWorkSet.play()`→`start()`；6.2 已确认不改实现（网关 nginx `Request-Ip` 覆盖写入，与 `getIp` 实现匹配，仅补 Javadoc）；4 启动生命周期**搁置**；5.5 `health-monitor-server` 确认单节点部署；全部 17 个依赖 server 升 `server-framework-sdk:2.9.1`（2.9.1 已发版）。待处理：无（4 搁置）。
 
 ---
 
@@ -299,7 +299,7 @@
   - 待发布：需将 SDK 升版（`2.7.1` 或 `2.8.0`）并发布；随后 16 个 server 只需再升 `server-framework-sdk` 版本号，server 业务代码无需改动（服务器未直接调用 `Work.schedule()`/`WorkSet` 构造）。
 - **5.3（P2）`SpringPlanPoolExecutor` / `SpringPlanTask`**：无界队列；无同计划防重入（计划执行超过 1 分钟时下一分钟 tick 重叠，手动 `run` 与 tick 可并发）；单个 `plan.create()` 异常会中断同批后续计划；执行记录在提交时写入（失败也显示已执行）；无优雅关闭。
 - **5.4（P2）`SpringPlanFactory`**：以类简单名作 key，同名不同类静默覆盖（当前各服务未发现同名 plan，属防呆）；`required()` 用 `NPE(message=name)`，管理接口传未知名称时提示不明确（3D 改动后 NPE 会变成 101 SYSTEM_ERROR）。
-- **5.5（P3）本地锁竞态/默认本地锁**：`CachePlanLocker` 使用 `lang-framework-sdk` 的 `SpringLocker.lock()`（`getIfPresent` 后再 `put`，非原子），但 `SpringPlanTask` 是单线程每分钟调用一次，进程内并发实际不触发；仅 `health-monitor-server` 使用 `SpringPlanScheduler.start()` 默认本地锁（需确认是否单节点部署），其余 13 个服务均传 Redis 锁实现。
+- **5.5（P3）本地锁竞态/默认本地锁**：`CachePlanLocker` 使用 `lang-framework-sdk` 的 `SpringLocker.lock()`（`getIfPresent` 后再 `put`，非原子），但 `SpringPlanTask` 是单线程每分钟调用一次，进程内并发实际不触发；仅 `health-monitor-server` 使用 `SpringPlanScheduler.start()` 默认本地锁（2026-12-28 用户确认：单节点部署），其余 13 个服务均传 Redis 锁实现。
 - **5.6（P1，运维确认）调度管理端点**：`SpringServerAutoConfiguration` 无条件注册 `SchedulerController`（`/actuator/scheduler/plans|detail|pause|play|run|print/{name}`），状态变更使用 GET；`ExampleController` 同样无条件注册。
 
   **5.6 确认与实测（2026-12-25）：**
